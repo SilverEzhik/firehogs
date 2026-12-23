@@ -1,0 +1,39 @@
+diff --git a/dom/notification/NotificationParent.cpp b/dom/notification/NotificationParent.cpp
+index 58a52493b4c9b88925576831fc6fa46da0647221..bfcc0b11639b66f1a8edfb0a17d66232ad46973e 100644
+--- a/dom/notification/NotificationParent.cpp
++++ b/dom/notification/NotificationParent.cpp
+@@ -6,6 +6,10 @@
+ 
+ #include "NotificationHandler.h"
+ #include "NotificationUtils.h"
++#include "mozilla/Services.h"
++#include "nsComponentManagerUtils.h"
++#include "nsIObserverService.h"
++#include "nsIWritablePropertyBag2.h"
+ #include "mozilla/StaticPrefs_dom.h"
+ #include "mozilla/dom/ServiceWorkerManager.h"
+ #include "mozilla/ipc/Endpoint.h"
+@@ -246,6 +250,23 @@ nsresult NotificationParent::Show(Maybe<IPCImage>&& aIcon) {
+   RefPtr<NotificationCallbacks> callbacks = new NotificationCallbacks(
+       mArgs.mScope, mArgs.mPrincipal,
+       IPCNotification(mId, mArgs.mNotification.options()), *this);
++  // Privileged pinned activity can invoke the original notification action,
++  // including page and service-worker handlers. Never publish private alerts.
++  if (!mArgs.mPrincipal->GetIsInPrivateBrowsing()) {
++    nsCOMPtr<nsIWritablePropertyBag2> activity =
++        do_CreateInstance("@mozilla.org/hash-property-bag;1");
++    nsCOMPtr<nsIObserverService> observers = services::GetObserverService();
++    if (activity && observers) {
++      activity->SetPropertyAsInterface(u"alert"_ns, alert);
++      activity->SetPropertyAsInterface(u"callbacks"_ns, callbacks);
++      nsAutoCString destination;
++      if (nsIURI* uri = mArgs.mNotification.options().navigate()) {
++        uri->GetSpec(destination);
++      }
++      activity->SetPropertyAsACString(u"url"_ns, destination);
++      observers->NotifyObservers(activity, "hedgehog-notification-created", nullptr);
++    }
++  }
+   return ShowAlertWithCleanup(alert, callbacks);
+ }
+ 

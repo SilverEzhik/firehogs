@@ -1,0 +1,154 @@
+diff --git a/browser/components/miniwindow/MiniWindow.sys.mjs b/browser/components/miniwindow/MiniWindow.sys.mjs
+index 97601b5137e81f20286757aec8e0562f7c65d511..b2b6f1a7aeef8100d1c7305d0e0d6c8205a4e213 100644
+--- a/browser/components/miniwindow/MiniWindow.sys.mjs
++++ b/browser/components/miniwindow/MiniWindow.sys.mjs
+@@ -9,6 +9,7 @@ const lazy = {};
+ ChromeUtils.defineESModuleGetters(lazy, {
+   BrowserUtils: "resource://gre/modules/BrowserUtils.sys.mjs",
+   BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
++  PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+   TabStateFlusher:
+     "moz-src:///browser/components/sessionstore/TabStateFlusher.sys.mjs",
+   MiniWindowUtils:
+@@ -78,7 +79,7 @@ export class MiniWindow {
+    *
+    * @type {number}
+    */
+-  #originTabIndex;
++  #originTabIndex = Infinity;
+ 
+   /**
+    * Whether this mini window frames a cropped region rather than the whole tab.
+@@ -185,12 +186,19 @@ export class MiniWindow {
+    *   px. Carries left/top/width/height plus the viewport size and fullZoom it
+    *   was captured against; see MiniWindowUtils. Null makes a full-tab mini
+    *   window.
++   * @param {ChromeWindow} [wrapped] - A window opened elsewhere to give the
++   *   mini chrome.
+    */
+-  constructor(manager, originWin, sourceTab, cropInfo = null) {
++  constructor(manager, originWin, sourceTab, cropInfo = null, wrapped = null) {
+     this.manager = manager;
+     this.originWin = originWin;
+     this.#sourceTab = sourceTab;
+     this.#cropped = !!cropInfo;
++    if (wrapped) {
++      this.miniWin = wrapped;
++      this._state = MiniWindowState.OPENING;
++      return;
++    }
+     let browser = sourceTab.linkedBrowser;
+     if (cropInfo) {
+       this._cropInfo = cropInfo;
+@@ -303,6 +311,17 @@ export class MiniWindow {
+       "browser-delayed-startup-finished",
+       subject => subject == this.miniWin
+     );
++    return this.wrap();
++  }
++
++  /**
++   * Wires the mini chrome into the popup once it finishes delayed startup,
++   * which a popup closed first never does.
++   *
++   * @returns {Promise<DOMWindow>}
++   */
++  async wrap() {
++    await this.miniWin.delayedStartupPromise;
+     if (this.#cropped) {
+       // Only a crop needs the framing and the wheel panning that substitutes
+       // for scrolling.
+@@ -334,7 +353,12 @@ export class MiniWindow {
+    * Nudge the freshly-opened window clear of the other always-on-top windows.
+    */
+   #avoidOtherWindows() {
+-    if (!this.miniWin || this.miniWin.closed) {
++    // Firehogs places its minis on their callers.
++    if (
++      !this.miniWin ||
++      this.miniWin.closed ||
++      this.miniWin.document.documentElement.hasAttribute("hedgehog-mini")
++    ) {
+       return;
+     }
+     let avoid = this.manager.windowsToAvoid(this.miniWin);
+@@ -537,6 +561,12 @@ export class MiniWindow {
+    * reveal hides again after an idle delay.
+    */
+   #wireToolbarReveal() {
++    // Firehogs keeps the toolbar pinned above the page.
++    this.miniWin.document.documentElement.setAttribute(
++      "mini-window-toolbar-pinned",
++      "true"
++    );
++    return;
+     let { signal } = this.#abortController;
+     let toolbox = this.miniWin.gNavToolbox;
+ 
+@@ -932,7 +962,7 @@ export class MiniWindow {
+    * @param {boolean} focus - whether to focus the tab in originWin.
+    * @param {string} [method] - how this was reached; see metrics.yaml.
+    */
+-  returnToOriginWin(focus, method = "put_tab_back") {
++  async returnToOriginWin(focus, method = "put_tab_back") {
+     lazy.logConsole.debug("returnToOriginWin", {
+       state: this._state,
+       focus,
+@@ -947,7 +977,41 @@ export class MiniWindow {
+     }
+     this._state = MiniWindowState.RESTORING;
+     this.#closeMethod ??= method;
+-    let { tab: adopted, win: targetWin } = this.#returnTabToOrigin(focus);
++    let isPrivate = lazy.PrivateBrowsingUtils.isWindowPrivate(this.miniWin);
++    let tabs = [...this.miniWin.gBrowser.tabs];
++    let selected = this.tab;
++    let adopted, targetWin;
++    if (
++      focus &&
++      !lazy.BrowserWindowTracker.getTopWindow({ private: isPrivate })
++    ) {
++      // With no window to go to, open one that takes the tab, as Move to New
++      // Window does.
++      let args = Cc["@mozilla.org/array;1"].createInstance(Ci.nsIMutableArray);
++      args.appendElement(selected);
++      targetWin = lazy.BrowserWindowTracker.openWindow({
++        private: isPrivate,
++        args,
++      });
++      await lazy.BrowserUtils.promiseObserved(
++        "browser-delayed-startup-finished",
++        subject => subject == targetWin
++      );
++      adopted = targetWin.gBrowser.selectedTab;
++    } else {
++      ({ tab: adopted, win: targetWin } = this.#returnTabToOrigin(focus));
++    }
++    // A Firehogs mini's other tabs follow around it, in order.
++    let selectedIndex = tabs.indexOf(selected);
++    tabs.forEach((tab, i) => {
++      if (adopted && tab != selected && !targetWin.closed) {
++        targetWin.gBrowser.adoptTab(tab, {
++          tabIndex:
++            targetWin.gBrowser.tabs.indexOf(adopted) +
++            Math.max(0, i - selectedIndex),
++        });
++      }
++    });
+     this.uninit();
+     // Focus wherever the tab actually landed (originWin, or the fallback
+     // window if originWin already closed).
+@@ -977,7 +1041,13 @@ export class MiniWindow {
+     // origin is already gone; automatic teardown (origin close, quit) lets
+     // the tab die with its window as usual.
+     if (!target && selectTab) {
+-      target = lazy.BrowserWindowTracker.getTopWindow();
++      let { opener } = this.miniWin;
++      target =
++        opener && !opener.closed
++          ? opener
++          : lazy.BrowserWindowTracker.getTopWindow({
++              private: lazy.PrivateBrowsingUtils.isWindowPrivate(this.miniWin),
++            });
+     }
+     if (!tab || !target) {
+       return { tab: null, win: null };

@@ -1,0 +1,11 @@
+diff --git a/.prettierignore b/.prettierignore
+index 12b35ace7a3e9273e5a9b6cb80dff60372d85e83..322fd129aa1d422520f3c17287e946e605ad4a29 100644
+--- a/.prettierignore
++++ b/.prettierignore
+@@ -1808,3 +1808,6 @@ tools/ts/test/baselines/
+ try_task_config.json
+ xpcom/idl-parser/xpidl/fixtures/xpctest.d.json
+ **/package-lock.json
++
++# Upstream FireMonkey, fetched by tools/addons.sh.
++hedgehog/userscripts/firemonkey/

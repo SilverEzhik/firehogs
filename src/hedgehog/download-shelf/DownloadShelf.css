@@ -1,0 +1,171 @@
+/* Chrome's download shelf: one row of items under the page, then Show All
+   and a close button. */
+#hedgehog-download-shelf {
+  --hedgehog-download-accent: var(--toolbarbutton-icon-fill-attention);
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  flex: none;
+  box-sizing: border-box;
+  height: 0;
+  padding-inline: var(--space-small);
+  overflow: hidden;
+  /* Variables defined in browser-colors.css will be updated to use design tokens, see bug 1952566. */
+  /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens */
+  border-top: var(--border-width) solid var(--chrome-content-separator-color);
+  font: menu;
+  transition: height 120ms ease-out;
+  &[hidden] {
+    display: none;
+  }
+  &[open] {
+    /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- Chrome's shelf height. */
+    height: 50px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+  :root[inDOMFullscreen] & {
+    display: none;
+  }
+}
+#hedgehog-download-items {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+  height: var(--size-image-xsmall);
+  gap: var(--space-xsmall);
+  overflow: hidden;
+}
+.hedgehog-download {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- Chrome's download item width. */
+  width: 220px;
+  height: var(--size-image-xsmall);
+  border-radius: var(--border-radius-medium);
+  &:hover {
+    background-color: var(--button-background-color-toolbar-hover);
+  }
+  &.temporary-block {
+    width: auto;
+    /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- Chrome's dangerous item width. */
+    max-width: 480px;
+  }
+}
+.hedgehog-download-main {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-inline: var(--space-small) var(--space-xsmall);
+  border: 0;
+  border-radius: var(--border-radius-medium);
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+  &:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-outline-inset);
+  }
+}
+.hedgehog-download-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  /* stylelint-disable stylelint-plugin-mozilla/use-design-tokens -- the progress ring hugs a 16px icon. */
+  width: 30px;
+  height: 30px;
+  /* stylelint-enable stylelint-plugin-mozilla/use-design-tokens */
+  > img {
+    width: var(--icon-size-small);
+    height: var(--icon-size-small);
+    /* macOS's white document icons need an edge on a light shelf. */
+    filter: drop-shadow(0 0 0.5px color-mix(in srgb, currentColor 60%, transparent));
+    .temporary-block & {
+      -moz-context-properties: fill;
+      fill: var(--icon-color-warning);
+      filter: none;
+    }
+  }
+  /* The progress ring around the file icon. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--border-radius-circle);
+    background: conic-gradient(
+      var(--hedgehog-download-accent) calc(var(--hedgehog-download-progress) * 1%),
+      color-mix(in srgb, currentColor 18%, transparent) 0
+    );
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  }
+  .hedgehog-download:not([state="-1"], [state="0"], [state="4"]) &::before {
+    display: none;
+  }
+  [state="4"] &::before {
+    --hedgehog-download-accent: color-mix(in srgb, currentColor 45%, transparent);
+  }
+  [indeterminate] &::before {
+    background: conic-gradient(var(--hedgehog-download-accent) 25%, color-mix(in srgb, currentColor 18%, transparent) 0);
+    animation: hedgehog-download-spin 1s linear infinite;
+  }
+}
+@keyframes hedgehog-download-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+.hedgehog-download-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.hedgehog-download-name,
+.hedgehog-download-status {
+  margin: 0;
+}
+.hedgehog-download-status {
+  font-size: var(--font-size-small);
+  color: var(--text-color-deemphasized);
+  &[value=""] {
+    display: none;
+  }
+}
+/* Firefox's failed, canceled, and permanently blocked states. */
+.hedgehog-download:is([state="2"], [state="3"], [state="6"], [state="8"]:not(.temporary-block), [state="10"]) .hedgehog-download-name {
+  opacity: var(--opacity-deemphasized-strong);
+}
+/* Chrome's glow when a download finishes. */
+.hedgehog-download-completed .hedgehog-download-icon {
+  animation: hedgehog-download-glow 900ms ease-out;
+}
+/* stylelint-disable stylelint-plugin-mozilla/use-design-tokens -- an accent glow, not an elevation shadow. */
+@keyframes hedgehog-download-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    border-radius: var(--border-radius-circle);
+  }
+  30% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--hedgehog-download-accent) 35%, transparent);
+    border-radius: var(--border-radius-circle);
+  }
+}
+/* stylelint-enable stylelint-plugin-mozilla/use-design-tokens */
+.hedgehog-download-warning {
+  display: none;
+  align-items: center;
+  gap: var(--space-small);
+  padding-inline: var(--space-xsmall);
+  .temporary-block > & {
+    display: flex;
+  }
+}

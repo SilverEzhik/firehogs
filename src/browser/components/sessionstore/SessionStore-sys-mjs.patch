@@ -1,0 +1,70 @@
+diff --git a/browser/components/sessionstore/SessionStore.sys.mjs b/browser/components/sessionstore/SessionStore.sys.mjs
+index 0220c59617aa19abef8136a65bfcd52e319d4aaa..3d9412b0f776243350eaa5e88c71053db09b67da 100644
+--- a/browser/components/sessionstore/SessionStore.sys.mjs
++++ b/browser/components/sessionstore/SessionStore.sys.mjs
+@@ -355,6 +355,7 @@ const lazy = XPCOMUtils.declareLazy({
+     "moz-src:///browser/components/sessionstore/SessionStartup.sys.mjs",
+   SessionStoreHelper:
+     "resource://gre/modules/sessionstore/SessionStoreHelper.sys.mjs",
++  SharedSession: "resource:///modules/hedgehog/SharedSession.sys.mjs",
+   TabAttributes:
+     "moz-src:///browser/components/sessionstore/TabAttributes.sys.mjs",
+   TabCrashHandler: "resource:///modules/ContentCrashHandlers.sys.mjs",
+@@ -1631,10 +1632,6 @@ class _SessionStore {
+         // moved to a new window.
+         if (detail.adoptedBy) {
+           this.#moveCustomTabValue(tab, detail.adoptedBy);
+-          this.#onMoveToNewWindow(
+-            tab.linkedBrowser,
+-            detail.adoptedBy.linkedBrowser
+-          );
+         } else if (!detail.skipSessionStore) {
+           // `skipSessionStore` is set by tab close callers to indicate that we
+           // shouldn't record the closed tab.
+@@ -1866,7 +1863,8 @@ class _SessionStore {
+         // to disk to NOW() to enforce a full interval before the next write.
+         lazy.SessionSaver.updateLastSaveTime();
+ 
+-        if (isPrivateWindow || isTaskbarTab) {
++        // Firehogs: a link from another app can start it with a mini.
++        if (isPrivateWindow || isTaskbarTab || isMiniWindow) {
+           this.#log.debug(
+             "initializeWindow, the window is private or a web app. Saving SessionStartup.state for possibly restoring later"
+           );
+@@ -2347,6 +2345,9 @@ class _SessionStore {
+           !winData.isMiniWindow
+         ) {
+           this.#maybeSaveClosedWindow(winData, isLastWindow);
++          if (isLastRegularWindow) {
++            lazy.SharedSession.collect({ windows: [winData] });
++          }
+ 
+           if (!isLastWindow && winData.closedId > -1) {
+             this.#addClosedAction(
+@@ -3234,26 +3235,6 @@ class _SessionStore {
+     return Array.from(splitViewData.values());
+   }
+ 
+-  /**
+-   * Flush and copy tab state when moving a tab to a new window.
+-   *
+-   * @param {MozBrowser} aFromBrowser
+-   *        Browser reference.
+-   * @param {MozBrowser} aToBrowser
+-   *        Browser reference.
+-   */
+-  #onMoveToNewWindow(aFromBrowser, aToBrowser) {
+-    lazy.TabStateFlusher.flush(aFromBrowser).then(() => {
+-      let tabState = lazy.TabStateCache.get(aFromBrowser.permanentKey);
+-      if (!tabState) {
+-        throw new Error(
+-          "Unexpected undefined tabState for onMoveToNewWindow aFromBrowser"
+-        );
+-      }
+-      lazy.TabStateCache.update(aToBrowser.permanentKey, tabState);
+-    });
+-  }
+-
+   /**
+    * Save a closed tab if needed.
+    *

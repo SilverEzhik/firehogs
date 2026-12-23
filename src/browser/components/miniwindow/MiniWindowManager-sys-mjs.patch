@@ -1,0 +1,12 @@
+diff --git a/browser/components/miniwindow/MiniWindowManager.sys.mjs b/browser/components/miniwindow/MiniWindowManager.sys.mjs
+index bcccff68db1ecf34197f0960ce6fa239487ca322..c777f74a225b83acf97cde37b75db53b88e033e3 100644
+--- a/browser/components/miniwindow/MiniWindowManager.sys.mjs
++++ b/browser/components/miniwindow/MiniWindowManager.sys.mjs
+@@ -141,6 +141,7 @@ class MiniWindowManagerClass {
+     this.#ensureObservers();
+ 
+     let originWin = browser.documentGlobal;
++    await originWin.Hedgehog?.beforeMoveToMini(tab);
+     let wasLastTab = originWin.gBrowser.tabs.length === 1;
+ 
+     // Instantiate the per-window controller

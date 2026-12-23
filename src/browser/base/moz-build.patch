@@ -1,0 +1,10 @@
+diff --git a/browser/base/moz.build b/browser/base/moz.build
+index 2b612e8be02b126f318ff50c52569449c80c207d..c72f3154557b10af60da3d4e5437716f8fd2b979 100644
+--- a/browser/base/moz.build
++++ b/browser/base/moz.build
+@@ -95,3 +95,5 @@ GENERATED_FILES["license.html"].inputs = [
+ ]
+ 
+ JAR_MANIFESTS += ["jar.mn"]
++
++DIRS += ["../../hedgehog"]

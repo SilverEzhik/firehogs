@@ -1,0 +1,16 @@
+diff --git a/browser/components/tabbrowser/content/tab-bar-visibility.mjs b/browser/components/tabbrowser/content/tab-bar-visibility.mjs
+index 90ac20cfa23d2704a5bf3d15339d34fea6cf1c6d..08248c6f8d4cd2f1d1abc84a158d7d1f2704de8b 100644
+--- a/browser/components/tabbrowser/content/tab-bar-visibility.mjs
++++ b/browser/components/tabbrowser/content/tab-bar-visibility.mjs
+@@ -24,7 +24,10 @@ export const TabBarVisibility = {
+     // To prevent tabs being lost, hiding the tabs toolbar should only work
+     // when only a single tab is visible or tabs are displayed elsewhere.
+     let hideTabsToolbar =
+-      (isSingleTabWindow && hasSingleTab) || hasVerticalTabs;
++      (hasSingleTab &&
++        (isSingleTabWindow ||
++          Services.prefs.getBoolPref("browser.hedgehog.hideSingleTab"))) ||
++      hasVerticalTabs;
+ 
+     // We only want a non-customized titlebar for popups. It should not be the
+     // case, but if a popup window contains more than one tab we re-enable

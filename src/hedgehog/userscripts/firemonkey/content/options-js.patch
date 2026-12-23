@@ -1,0 +1,25 @@
+diff --git a/hedgehog/userscripts/firemonkey/content/options.js b/hedgehog/userscripts/firemonkey/content/options.js
+--- a/hedgehog/userscripts/firemonkey/content/options.js
++++ b/hedgehog/userscripts/firemonkey/content/options.js
+@@ -294,6 +294,12 @@
+           this.legend.classList.toggle('disabled', !newValue.enabled);
+           this.enable.checked = newValue.enabled;
+         }
++      }
++
++      // Firehogs: show the new code of a folder script edited in another app
++      const code = newValue?.js || newValue?.css;
++      if (id === this.box.id && newValue?.file && code !== (oldValue?.js || oldValue?.css)) {
++        Editor.set(code, true);
+       }
+ 
+       // check script storage
+@@ -507,7 +513,7 @@
+     this.enable.checked = pref[id].enabled;
+     this.autoUpdate.checked = pref[id].autoUpdate;
+ 
+-    Editor.set(pref[id].js || pref[id].css);
++    Editor.set(pref[id].js || pref[id].css, !!pref[id].file);
+ 
+     // pref[id].error && App.notify(pref[id].error, id);
+     pref[id].error && CustomValidity.set(this.saveButton, pref[id].error);

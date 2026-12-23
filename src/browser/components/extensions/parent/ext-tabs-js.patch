@@ -1,0 +1,36 @@
+diff --git a/browser/components/extensions/parent/ext-tabs.js b/browser/components/extensions/parent/ext-tabs.js
+index f6ce1014290bbac5b20a99949b9eafd6adf139a7..98d8292524d08232f41ec3ef35843d4ccf9b8b23 100644
+--- a/browser/components/extensions/parent/ext-tabs.js
++++ b/browser/components/extensions/parent/ext-tabs.js
+@@ -407,6 +407,12 @@ this.tabs = class extends ExtensionAPIPersistent {
+           needed.push("discarded");
+         } else if (event.type == "TabBrowserDiscarded") {
+           needed.push("discarded");
++        } else if (
++          event.type == "SSTabRestoring" &&
++          ExtensionTabs.key(updatedTab)
++        ) {
++          // A Firehogs shared tab can reload in a tab that kept its browser.
++          needed.push("discarded");
+         } else if (event.type === "TabGrouped") {
+           needed.push("groupId");
+         } else if (event.type === "TabUngrouped") {
+@@ -437,6 +443,10 @@ this.tabs = class extends ExtensionAPIPersistent {
+         }
+ 
+         let tab = tabManager.getWrapper(updatedTab);
++        // Extensions cannot see the copies of a Firehogs shared tab.
++        if (!tab) {
++          return;
++        }
+ 
+         let changeInfo = {};
+         for (let prop of needed) {
+@@ -495,6 +505,7 @@ this.tabs = class extends ExtensionAPIPersistent {
+       if (filter.properties.has("discarded")) {
+         listeners.set("TabBrowserInserted", listener);
+         listeners.set("TabBrowserDiscarded", listener);
++        listeners.set("SSTabRestoring", listener);
+       }
+       if (filter.properties.has("groupId")) {
+         listeners.set("TabGrouped", listener);

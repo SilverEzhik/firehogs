@@ -1,0 +1,24 @@
+{
+  "name": "firehogs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --import ./tests/resources.mjs --test tests/*.test.mjs",
+    "proptest": "node --import ./tests/proptest/gecko-loader.mjs --test tests/proptest/*.prop.test.mjs",
+    "download": "surfer download",
+    "bootstrap": "surfer bootstrap",
+    "import": "tools/addons.sh && surfer import",
+    "export": "surfer export",
+    "build": "surfer build",
+    "start": "surfer run",
+    "sync": "surfer update && surfer ci --brand firehogs --display-version \"$(node -p 'require(\"./surfer.json\").version.version')\"",
+    "lint": "cd engine && ./mach lint -l eslint -l stylelint -l ruff -l ruff-format hedgehog",
+    "signing-identity": "tools/create-signing-identity.sh",
+    "package": "tools/package.sh",
+    "install-app": "tools/install.sh",
+    "release": "tools/release.sh"
+  },
+  "devDependencies": {
+    "@zen-browser/surfer": "1.14.9"
+  }
+}

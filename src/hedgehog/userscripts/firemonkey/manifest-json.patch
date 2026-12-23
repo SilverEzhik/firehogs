@@ -1,0 +1,36 @@
+diff --git a/hedgehog/userscripts/firemonkey/manifest.json b/hedgehog/userscripts/firemonkey/manifest.json
+--- a/hedgehog/userscripts/firemonkey/manifest.json
++++ b/hedgehog/userscripts/firemonkey/manifest.json
+@@ -19,12 +19,14 @@
+   "browser_action": {
+     "default_icon": "image/icon.svg",
+     "default_popup": "content/popup.html",
++    "default_area": "navbar",
+     "default_title": "__MSG_extensionName__"
+   },
+ 
+   "sidebar_action": {
+     "default_icon": "image/icon.svg",
+     "default_panel": "content/options.html?sidebar",
++    "open_at_install": false,
+     "default_title": "__MSG_extensionName__"
+   },
+ 
+@@ -80,6 +82,17 @@
+     }
+   ],
+ 
++  "experiment_apis": {
++    "userscriptsFolder": {
++      "schema": "firehogs/schema.json",
++      "parent": {
++        "scopes": ["addon_parent"],
++        "script": "firehogs/api.js",
++        "paths": [["userscriptsFolder"]]
++      }
++    }
++  },
++
+   "user_scripts": {
+     "api_script": "content/api.js"
+   },

@@ -1,0 +1,17 @@
+diff --git a/dom/html/HTMLImageElement.h b/dom/html/HTMLImageElement.h
+index 85a4240c71101b1f0cb4a8fc143a626ed162c964..b071ec3fcafdcecb33d946e2e469b5c093295a7e 100644
+--- a/dom/html/HTMLImageElement.h
++++ b/dom/html/HTMLImageElement.h
+@@ -191,6 +191,12 @@ class HTMLImageElement final : public nsGenericHTMLElement,
+ 
+   already_AddRefed<Promise> Decode(ErrorResult& aRv);
+ 
++  ShadowRoot* AttachUAShadowRoot() {
++    AttachAndSetUAShadowRoot(NotifyUAWidget::No);
++    return GetShadowRoot();
++  }
++  MOZ_CAN_RUN_SCRIPT already_AddRefed<DOMRect> GetPaintedRect();
++
+   MOZ_CAN_RUN_SCRIPT int32_t X();
+   MOZ_CAN_RUN_SCRIPT int32_t Y();
+   void GetLowsrc(nsAString& aLowsrc) {

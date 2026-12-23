@@ -1,0 +1,17 @@
+{
+  "name": "Firehogs",
+  "binaryName": "firehogs",
+  "version": {
+    "product": "firefox",
+    "version": "162.0.2"
+  },
+  "brands": {
+    "firehogs": {
+      "brandShortName": "Firehogs",
+      "brandFullName": "Firehogs",
+      "release": {
+        "displayVersion": "162.0.2"
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Subpaths install by basename, so every module lands flat in hedgehog/.
+EXTRA_JS_MODULES.hedgehog += [
+    "close-other-windows/WindowCommands.sys.mjs",
+    "common/Menus.sys.mjs",
+    "common/PageActors.sys.mjs",
+    "common/PaintChild.sys.mjs",
+    "common/Snapshots.sys.mjs",
+    "common/Window.css",
+    "common/WindowController.sys.mjs",
+    "custom-settings/Hedgehog.svg",
+    "custom-settings/Settings.sys.mjs",
+    "custom-settings/SettingsPane.mjs",
+    "download-shelf/DownloadShelf.css",
+    "download-shelf/DownloadShelf.sys.mjs",
+    "force-click/ForceClick.sys.mjs",
+    "force-click/ForceClickChild.sys.mjs",
+    "global-shortcuts/GlobalShortcuts.sys.mjs",
+    "initial-setup/InitialSetup.sys.mjs",
+    "live-text/LiveText.sys.mjs",
+    "live-text/LiveTextChild.sys.mjs",
+    "live-text/LiveTextParent.sys.mjs",
+    "miller-columns/Columns.css",
+    "miller-columns/Columns.svg",
+    "miller-columns/ColumnsChild.sys.mjs",
+    "miller-columns/ColumnsParent.sys.mjs",
+    "miller-columns/MillerColumns.sys.mjs",
+    "miller-columns/PanelLayout.sys.mjs",
+    "mini-window/MiniWindows.sys.mjs",
+    "pinned-home/PinnedHome.sys.mjs",
+    "pinned-peek/HoverIntent.sys.mjs",
+    "pinned-peek/NotificationHistory.sys.mjs",
+    "pinned-peek/Peek.css",
+    "pinned-peek/PeekChild.sys.mjs",
+    "pinned-peek/PeekData.sys.mjs",
+    "pinned-peek/PeekParent.sys.mjs",
+    "pinned-peek/PinnedPeek.sys.mjs",
+    "single-browser/ExtensionTabs.sys.mjs",
+    "single-browser/SharedSession.sys.mjs",
+    "single-browser/SharedTabs.sys.mjs",
+]
+
+DIRS += ["userscripts", "distribution", "tests"]
+
+if CONFIG["MOZ_WIDGET_TOOLKIT"] == "cocoa":
+    DIRS += ["common/mac"]

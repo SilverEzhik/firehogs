@@ -1,0 +1,42 @@
+diff --git a/toolkit/xre/nsNativeAppSupportCocoa.mm b/toolkit/xre/nsNativeAppSupportCocoa.mm
+index 34233c169310df4e0d29ebcdb43023b799a45fd6..7c9152e89e8f4bbcfee76feafd168df54ce7833c 100644
+--- a/toolkit/xre/nsNativeAppSupportCocoa.mm
++++ b/toolkit/xre/nsNativeAppSupportCocoa.mm
+@@ -106,20 +106,22 @@ nsresult GetNativeWindowPointerFromDOMWindow(mozIDOMWindowProxy* a_window,
+       nsCOMPtr<nsISupports> nextWindow = nullptr;
+       windowList->GetNext(getter_AddRefs(nextWindow));
+       nsCOMPtr<nsIBaseWindow> baseWindow(do_QueryInterface(nextWindow));
+-      if (!baseWindow) {
++      nsCOMPtr<nsIWidget> widget =
++          baseWindow ? baseWindow->GetMainWidget() : nullptr;
++      NSWindow* cocoaWindow =
++          widget ? (NSWindow*)widget->GetNativeData(NS_NATIVE_WINDOW) : nil;
++      // Firehogs: a mini on another app's window is no browser window.
++      if (!baseWindow || (cocoaWindow.collectionBehavior &
++                          NSWindowCollectionBehaviorTransient)) {
+         windowList->HasMoreElements(&more);
+         continue;
+-      } else {
+-        haveOpenWindows = true;
+       }
++      haveOpenWindows = true;
+ 
+-      nsCOMPtr<nsIWidget> widget = baseWindow->GetMainWidget();
+       if (!widget || !widget->IsVisible()) {
+         windowList->HasMoreElements(&more);
+         continue;
+       }
+-      NSWindow* cocoaWindow =
+-          (NSWindow*)widget->GetNativeData(NS_NATIVE_WINDOW);
+       if (cocoaWindow && ![cocoaWindow isMiniaturized]) {
+         haveNonMiniaturized = true;
+         break;  // have un-minimized windows, nothing to do
+@@ -127,7 +129,7 @@ nsresult GetNativeWindowPointerFromDOMWindow(mozIDOMWindowProxy* a_window,
+       windowList->HasMoreElements(&more);
+     }  // end while
+ 
+-    if (!haveNonMiniaturized) {
++    if (haveOpenWindows && !haveNonMiniaturized) {
+       // Prioritize browser windows for deminiaturization
+       nsCOMPtr<mozIDOMWindowProxy> mru;
+       wm->GetMostRecentBrowserWindow(getter_AddRefs(mru));

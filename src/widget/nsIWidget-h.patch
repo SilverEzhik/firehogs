@@ -1,0 +1,19 @@
+diff --git a/widget/nsIWidget.h b/widget/nsIWidget.h
+index b515729bd3ff19fe2c3c22a40dabb558cdfa073b..44e1726c4558bcd8896783d3f0a6586fc099088b 100644
+--- a/widget/nsIWidget.h
++++ b/widget/nsIWidget.h
+@@ -1103,6 +1103,14 @@ class nsIWidget : public nsSupportsWeakReference {
+    */
+   virtual void SetSupportsNativeFullscreen(bool aSupportsNativeFullscreen) {}
+ 
++  /**
++   * Whether this window may be shown on top of another application's native
++   * fullscreen Space.
++   *
++   * Ignored on child widgets and on non-Mac platforms.
++   */
++  virtual void SetFloatsOverFullscreenApplications(bool aFloats) {}
++
+   /**
+    * Keep the user from switching to another application while this window
+    * hides the OS chrome in fullscreen, as a locked down kiosk window does.

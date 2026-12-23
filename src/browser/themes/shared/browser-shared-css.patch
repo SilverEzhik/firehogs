@@ -1,0 +1,18 @@
+diff --git a/browser/themes/shared/browser-shared.css b/browser/themes/shared/browser-shared.css
+index d5454592642337a2dede6d19b93cb742f2061702..50fb06d994a10df0fa25f0faedbdb11336f044fa 100644
+--- a/browser/themes/shared/browser-shared.css
++++ b/browser/themes/shared/browser-shared.css
+@@ -245,6 +245,13 @@ body {
+     border-bottom-color: var(--chrome-content-separator-color);
+   }
+ 
++  /* A pinned mini window toolbar stays in the layout above the page. */
++  :root[mini-window][mini-window-toolbar-pinned] & {
++    position: static;
++    transform: none;
++    opacity: 1;
++  }
++
+   /* Mini window: the toolbar is pinned to the top of the window and slides in/out
+    * of it.
+    *

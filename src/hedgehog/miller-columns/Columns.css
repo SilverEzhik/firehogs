@@ -1,0 +1,47 @@
+#hedgehog-columns-button {
+  list-style-image: url("resource:///modules/hedgehog/Columns.svg");
+}
+#tabbrowser-tabpanels[hedgehog-columns] {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+
+  /* Live panels and history pictures are Firefox's split view panels; columns
+   * only fix their width and order. */
+  &[splitview] > .split-view-splitter,
+  &[splitview] .split-view-panel:not(.deck-selected) > .browserContainer > .browserStack > address-footer {
+    display: none;
+  }
+  &[splitview] > .split-view-panel.split-view-panel-active {
+    flex: none;
+    /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- column width is computed in JS. */
+    width: var(--hedgehog-column-width);
+    max-width: none;
+    /* Firefox trims the margins between its two panels for the splitter. */
+    margin: var(--space-xsmall);
+    order: var(--hedgehog-order);
+  }
+}
+/* A pinned row shows its pin. */
+#pinned-tabs-container > tab-split-view-wrapper[hedgehog-columns] {
+  display: contents;
+  > .tabbrowser-tab:not(:first-child) {
+    display: none;
+  }
+  /* The pin stands for its row while any of the row's tabs is selected. */
+  &[hasactivetab] > .tabbrowser-tab:first-child .tab-background {
+    background-color: var(--tab-background-color-selected);
+    color: var(--tab-text-color-selected);
+    outline-color: var(--tab-border-color-selected);
+    box-shadow: var(--tab-box-shadow-selected);
+  }
+}
+.hedgehog-column-static {
+  cursor: pointer;
+}
+.hedgehog-column-static img {
+  width: 100%;
+  height: auto;
+  align-self: start;
+  text-align: center;
+}

@@ -1,0 +1,12 @@
+diff --git a/browser/moz.configure b/browser/moz.configure
+index 8979a2e4e8d92e9aa4478c397cf4891211608f24..c0e51acacd364320d594d14049f78be9d4f0fce5 100644
+--- a/browser/moz.configure
++++ b/browser/moz.configure
+@@ -12,6 +12,7 @@ imply_option("MOZ_PROFILE_MIGRATOR", True)
+ 
+ 
+ imply_option("MOZ_APP_VENDOR", "Mozilla")
++imply_option("MOZ_APP_PROFILE", "Firehogs")
+ imply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")
+ # Include the DevTools client, not just the server (which is the default)
+ imply_option("MOZ_DEVTOOLS", "all")

@@ -1,0 +1,20 @@
+diff --git a/browser/components/sessionstore/SessionSaver.sys.mjs b/browser/components/sessionstore/SessionSaver.sys.mjs
+index 325bd818bd2ed3c80e7c5d9772108e70d1180819..7e1891a8cd43300b51ea58d11843293e8b60bad9 100644
+--- a/browser/components/sessionstore/SessionSaver.sys.mjs
++++ b/browser/components/sessionstore/SessionSaver.sys.mjs
+@@ -40,6 +40,7 @@ const lazy = XPCOMUtils.declareLazy({
+   SessionFile: "moz-src:///browser/components/sessionstore/SessionFile.sys.mjs",
+   SessionStore:
+     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
++  SharedSession: "resource:///modules/hedgehog/SharedSession.sys.mjs",
+   sessionStoreLogger:
+     "moz-src:///browser/components/sessionstore/SessionLogger.sys.mjs",
+   // Minimal interval between two save operations (in ms), while the user is
+@@ -250,6 +251,7 @@ class _SessionSaver {
+     let timerId = Glean.sessionRestore.collectData.start();
+     let state = lazy.SessionStore.getCurrentState(forceUpdateAllWindows);
+     lazy.PrivacyFilter.filterPrivateWindowsAndTabs(state);
++    lazy.SharedSession.collect(state);
+ 
+     // Make sure we only write worth saving tabs to disk.
+     lazy.SessionStore.keepOnlyWorthSavingTabs(state);

@@ -1,0 +1,98 @@
+diff --git a/browser/modules/BrowserDOMWindow.sys.mjs b/browser/modules/BrowserDOMWindow.sys.mjs
+index 62086f2eecd602db7e71ae88f1154feca93cb011..29824a5df2ed58f4181b71c1e170d1838bbd8fdb 100644
+--- a/browser/modules/BrowserDOMWindow.sys.mjs
++++ b/browser/modules/BrowserDOMWindow.sys.mjs
+@@ -11,6 +11,7 @@ let lazy = {};
+ 
+ ChromeUtils.defineESModuleGetters(lazy, {
+   NimbusFeatures: "resource://nimbus/ExperimentAPI.sys.mjs",
++  PeekData: "resource:///modules/hedgehog/PeekData.sys.mjs",
+   TaskbarTabsUtils:
+     "moz-src:///browser/components/taskbartabs/TaskbarTabsUtils.sys.mjs",
+   URILoadingHelper: "resource:///modules/URILoadingHelper.sys.mjs",
+@@ -105,10 +106,11 @@ export class BrowserDOMWindow {
+ 
+     // try the current window. if we're in a popup, a taskbar tab or a mini
+     // window, fall back on the most recent browser window
++    let root = this.win.document.documentElement;
+     if (
+       this.win.toolbar.visible &&
+       !lazy.TaskbarTabsUtils.isTaskbarTabWindow(this.win) &&
+-      !this.win.document.documentElement.hasAttribute("mini-window")
++      (!root.hasAttribute("mini-window") || root.hasAttribute("hedgehog-mini"))
+     ) {
+       win = this.win;
+     } else {
+@@ -155,6 +157,10 @@ export class BrowserDOMWindow {
+       forceNotRemote: aForceNotRemote,
+       openWindowInfo: aOpenWindowInfo,
+       openerBrowser: aOpenerBrowser,
++      eventDetail: {
++        hedgehogSiteCreatedTab:
++          !aIsExternal && aWhere === Ci.nsIBrowserDOMWindow.OPEN_NEWTAB,
++      },
+       name: aName,
+       policyContainer: aPolicyContainer,
+       skipLoad: aSkipLoad,
+@@ -193,7 +199,7 @@ export class BrowserDOMWindow {
+     aPolicyContainer
+   ) {
+     return this.#getContentWindowOrOpenURI(
+-      null,
++      aURI,
+       aOpenWindowInfo,
+       aWhere,
+       aFlags,
+@@ -248,6 +254,19 @@ export class BrowserDOMWindow {
+     aPolicyContainer,
+     aSkipLoad
+   ) {
++    if (
++      lazy.PeekData.redirectNotificationNavigation(
++        aURI,
++        aTriggeringPrincipal,
++        aOpenWindowInfo?.parent,
++        aSkipLoad
++      )
++    ) {
++      return null;
++    }
++    if (aSkipLoad) {
++      aURI = null;
++    }
+     var browsingContext = null;
+     var isExternal = !!(aFlags & Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL);
+     var forceAllowDataURI = !!(
+@@ -452,11 +471,8 @@ export class BrowserDOMWindow {
+    * @type {nsIBrowserDOMWindow["createContentWindowInFrame"]}
+    */
+   createContentWindowInFrame(aURI, aParams, aWhere, aFlags, aName) {
+-    // Passing a null-URI to only create the content window,
+-    // and pass true for aSkipLoad to prevent loading of
+-    // about:blank
+     return this.#getContentWindowOrOpenURIInFrame(
+-      null,
++      aURI,
+       aParams,
+       aWhere,
+       aFlags,
+@@ -496,6 +512,19 @@ export class BrowserDOMWindow {
+     aName,
+     aSkipLoad
+   ) {
++    if (
++      lazy.PeekData.redirectNotificationNavigation(
++        aURI,
++        aParams.triggeringPrincipal,
++        aParams.openWindowInfo?.parent,
++        aSkipLoad
++      )
++    ) {
++      return null;
++    }
++    if (aSkipLoad) {
++      aURI = null;
++    }
+     if (aWhere == Ci.nsIBrowserDOMWindow.OPEN_PRINT_BROWSER) {
+       return this.win.PrintUtils.handleStaticCloneCreatedForPrint(
+         aParams.openWindowInfo

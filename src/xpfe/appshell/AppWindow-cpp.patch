@@ -1,0 +1,18 @@
+diff --git a/xpfe/appshell/AppWindow.cpp b/xpfe/appshell/AppWindow.cpp
+index 25995df7d138a42d8945b691376855fc6e524f5d..d7f8e5ef3dcfd86b7d364c056e5a443da8136730 100644
+--- a/xpfe/appshell/AppWindow.cpp
++++ b/xpfe/appshell/AppWindow.cpp
+@@ -1445,6 +1445,13 @@ void AppWindow::SyncOneShotAttributesToWidget() {
+     NS_ENSURE_TRUE_VOID(mWindow);
+   }
+ 
++  if (windowElement->HasAttribute(u"macfloatsoverfullscreen"_ns)) {
++    nsAutoString value;
++    windowElement->GetAttribute(u"macfloatsoverfullscreen"_ns, value);
++    mWindow->SetFloatsOverFullscreenApplications(!value.EqualsLiteral("false"));
++    NS_ENSURE_TRUE_VOID(mWindow);
++  }
++
+   // "macpreventappswitching" attribute
+   windowElement->GetAttribute(u"macpreventappswitching"_ns, attr);
+   mWindow->SetPreventAppSwitching(attr.EqualsLiteral("true"));

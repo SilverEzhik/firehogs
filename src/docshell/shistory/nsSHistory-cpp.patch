@@ -1,0 +1,27 @@
+diff --git a/docshell/shistory/nsSHistory.cpp b/docshell/shistory/nsSHistory.cpp
+index 24c2af11dfc682cd295aafb521e3dde97ae541c3..2adfe20d3d91cb62eb66bbe641694da87f11d529 100644
+--- a/docshell/shistory/nsSHistory.cpp
++++ b/docshell/shistory/nsSHistory.cpp
+@@ -1181,6 +1181,22 @@ nsSHistory::PurgeHistory(int32_t aNumEntries) {
+   return NS_OK;
+ }
+ 
++NS_IMETHODIMP
++nsSHistory::TruncateForward() {
++  int32_t truncating = Length() - 1 - mIndex;
++  if (mIndex < 0 || truncating <= 0) {
++    return NS_OK;
++  }
++  SHistoryChangeNotifier change(this);
++  NotifyListeners(mListeners,
++                  [truncating](auto l) { l->OnHistoryTruncate(truncating); });
++  for (int32_t i = mIndex + 1; i < Length(); ++i) {
++    ClearEntries(mEntries[i]);
++  }
++  mEntries.TruncateLength(mIndex + 1);
++  return NS_OK;
++}
++
+ NS_IMETHODIMP
+ nsSHistory::AddSHistoryListener(nsISHistoryListener* aListener) {
+   NS_ENSURE_ARG_POINTER(aListener);

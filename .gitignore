@@ -1,0 +1,19 @@
+/engine/
+/.cache/
+/dist/
+/node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+/.surfer/
+
+# Never commit signing keys, keychains, certificates, or provisioning profiles.
+*.keychain*
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.crt
+*.provisionprofile
+*.mobileprovision

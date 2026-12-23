@@ -1,0 +1,11 @@
+diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
+index 04bd23515eb4505cee3d9752db6388c4961ec315..913e2de45874e8a0acd97c732965452c2e97559a 100644
+--- a/browser/installer/package-manifest.in
++++ b/browser/installer/package-manifest.in
+@@ -470,6 +470,4 @@ bin/libfreebl_64int_3.so
+ @BINPATH@/desktop-launcher/desktop-launcher@BIN_SUFFIX@
+ #endif
+ 
+-#if defined(BUILT_BY_MOZILLA)
+ @RESPATH@/distribution/*
+-#endif

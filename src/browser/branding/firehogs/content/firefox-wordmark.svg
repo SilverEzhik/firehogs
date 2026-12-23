@@ -1,0 +1,7 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 88">
+  <style>:root { color-scheme: light dark }</style>
+  <text x="0" y="68" fill="context-fill light-dark(#20123a, #fbfbfe)" font-family="system-ui, sans-serif" font-size="78" font-weight="700">Firehogs</text>
+</svg>

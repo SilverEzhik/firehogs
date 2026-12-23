@@ -1,0 +1,12 @@
+diff --git a/layout/generic/nsImageFrame.h b/layout/generic/nsImageFrame.h
+index 58a607e87516e29c6cfbf978997aa37e5c82ccb7..c623961fdef3fa4a8a37050dd597f8b968e26af7 100644
+--- a/layout/generic/nsImageFrame.h
++++ b/layout/generic/nsImageFrame.h
+@@ -302,6 +302,7 @@ class nsImageFrame : public nsAtomicContainerFrame, public nsIReflowCallback {
+  protected:
+   friend class nsImageListener;
+   friend class nsImageLoadingContent;
++  friend class mozilla::dom::HTMLImageElement;
+   friend class mozilla::PresShell;
+ 
+   void OnSizeAvailable(imgIRequest* aRequest, imgIContainer* aImage);

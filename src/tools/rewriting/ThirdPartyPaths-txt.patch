@@ -1,0 +1,9 @@
+diff --git a/tools/rewriting/ThirdPartyPaths.txt b/tools/rewriting/ThirdPartyPaths.txt
+index 53d61b3f3a632eb1bf18a48dfd71804a3c4dfa57..287f77c34c4f1fafbcedcfaa60971b3b673464b8 100644
+--- a/tools/rewriting/ThirdPartyPaths.txt
++++ b/tools/rewriting/ThirdPartyPaths.txt
+@@ -210,3 +210,4 @@ unicode/
+ xpcom/build/mach_override.c
+ xpcom/build/mach_override.h
+ xpcom/io/crc32c.c
++hedgehog/userscripts/firemonkey/

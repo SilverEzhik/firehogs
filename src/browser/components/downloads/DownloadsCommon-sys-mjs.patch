@@ -1,0 +1,19 @@
+diff --git a/browser/components/downloads/DownloadsCommon.sys.mjs b/browser/components/downloads/DownloadsCommon.sys.mjs
+index 24bcd55f748277b583a9039d1d2ca227904756e5..a3ac3048431cb065f9ba5140061e68e0f39b3d8d 100644
+--- a/browser/components/downloads/DownloadsCommon.sys.mjs
++++ b/browser/components/downloads/DownloadsCommon.sys.mjs
+@@ -1042,6 +1042,14 @@ DownloadsDataCtor.prototype = {
+       return;
+     }
+ 
++    // Firehogs: downloads show on the download shelf, never the panel.
++    if (browserWin.Hedgehog) {
++      if (aType != "error") {
++        browserWin.DownloadsIndicatorView.showEventNotification(aType);
++      }
++      return;
++    }
++
+     let shouldOpenDownloadsPanel =
+       aType == "start" &&
+       DownloadsCommon.summarizeDownloads(this._downloads).numDownloading <= 1 &&

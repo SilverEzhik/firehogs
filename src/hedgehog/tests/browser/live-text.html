@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Live Text fixture</title>
+<style>
+body{margin:20px;font:16px sans-serif;min-height:3000px}
+img{display:block}
+#fitted{object-fit:contain;background:#ccc}
+#cover{position:absolute;left:20px;top:330px;width:200px;height:30px;background:rgba(0,0,0,.2)}
+</style>
+<p id="before">Page text before the image.</p>
+<img id="notes" src="live-text.png" width="900" height="420" alt="Field notes">
+<div id="cover"></div>
+<a href="#linked"><img id="linked" src="live-text.png" width="450" height="210" alt=""></a>
+<img id="clicky" src="live-text.png" width="450" height="210" alt="" onclick="this.dataset.clicked = event.target.id">
+<img id="fitted" src="live-text.png" width="450" height="450" alt="">
+<img id="weblink" src="live-text-link.png" width="600" height="120" alt="">
+<p id="after">Page text after the image.</p>
+<script>window.addEventListener("click", () => { document.body.dataset.clicks = (+document.body.dataset.clicks || 0) + 1; }, true);</script>

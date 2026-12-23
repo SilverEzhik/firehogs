@@ -1,0 +1,25 @@
+diff --git a/layout/generic/nsIFrame.cpp b/layout/generic/nsIFrame.cpp
+index 133e04ffae7a07f1be0eac56f0cb8065293ab200..c87138589008596ea08f78c72ff443dd39a2839c 100644
+--- a/layout/generic/nsIFrame.cpp
++++ b/layout/generic/nsIFrame.cpp
+@@ -63,6 +63,7 @@
+ #include "mozilla/dom/HTMLDetailsElement.h"
+ #include "mozilla/dom/Range.h"
+ #include "mozilla/dom/Selection.h"
++#include "mozilla/dom/ShadowRoot.h"
+ #include "mozilla/dom/Text.h"
+ #include "mozilla/gfx/2D.h"
+ #include "mozilla/gfx/PathHelpers.h"
+@@ -5147,6 +5148,12 @@ nsresult nsIFrame::MoveCaretToEventPoint(nsPresContext* aPresContext,
+   if (!aMouseEvent->IsAlt() && GetRectRelativeToSelf().Contains(pt)) {
+     for (nsIContent* content = mContent; content;
+          content = content->GetFlattenedTreeParent()) {
++      // Firehogs: text recognized in an image is selected, not dragged.
++      if (const ShadowRoot* shadow = content->GetContainingShadow();
++          shadow && shadow->IsUAWidget() &&
++          shadow->GetHost()->IsHTMLElement(nsGkAtoms::img)) {
++        break;
++      }
+       if (nsContentUtils::ContentIsDraggable(content) &&
+           !content->IsEditable()) {
+         return NS_OK;

@@ -1,0 +1,15 @@
+[
+  {
+    "namespace": "userscriptsFolder",
+    "description": "The folder of user scripts and styles, which Firehogs reads but never writes.",
+    "functions": [
+      { "name": "getPath", "type": "function", "async": true, "parameters": [] },
+      { "name": "list", "type": "function", "async": true, "parameters": [] },
+      { "name": "choose", "type": "function", "async": true, "parameters": [] },
+      { "name": "reveal", "type": "function", "async": true, "parameters": [] }
+    ],
+    "events": [
+      { "name": "onChanged", "type": "function", "parameters": [] }
+    ]
+  }
+]

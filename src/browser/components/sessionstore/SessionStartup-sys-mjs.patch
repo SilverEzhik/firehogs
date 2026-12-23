@@ -1,0 +1,20 @@
+diff --git a/browser/components/sessionstore/SessionStartup.sys.mjs b/browser/components/sessionstore/SessionStartup.sys.mjs
+index a080ea617317ed82b6dbf0655a90b531c90d7867..9f6084f4c6207c3265dc464557ae5e1e304be93b 100644
+--- a/browser/components/sessionstore/SessionStartup.sys.mjs
++++ b/browser/components/sessionstore/SessionStartup.sys.mjs
+@@ -37,6 +37,7 @@ const lazy = XPCOMUtils.declareLazy({
+   CrashMonitor: "resource://gre/modules/CrashMonitor.sys.mjs",
+   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+   SessionFile: "moz-src:///browser/components/sessionstore/SessionFile.sys.mjs",
++  SharedSession: "resource:///modules/hedgehog/SharedSession.sys.mjs",
+   StartupPerformance:
+     "moz-src:///browser/components/sessionstore/StartupPerformance.sys.mjs",
+   sessionStoreLogger:
+@@ -238,6 +239,7 @@ class _SessionStartup {
+       // No need to reparse
+       this.#initialState = parsed;
+     }
++    this.#initialState = lazy.SharedSession.restore(this.#initialState);
+ 
+     if (this.#initialState == null) {
+       // No valid session found.

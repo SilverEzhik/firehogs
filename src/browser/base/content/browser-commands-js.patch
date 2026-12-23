@@ -1,0 +1,32 @@
+diff --git a/browser/base/content/browser-commands.js b/browser/base/content/browser-commands.js
+index 757c5b16612c96f327798f9e47c83144668074f0..4ee053a11f030c1544f87361243a8d875c1c3255 100644
+--- a/browser/base/content/browser-commands.js
++++ b/browser/base/content/browser-commands.js
+@@ -266,6 +266,7 @@ var BrowserCommands = {
+       {
+         wrappedJSObject: new Promise(resolve => {
+           let options = {
++            eventDetail: { hedgehogExplicitNewTab: true },
+             relatedToCurrent,
+             resolveOnNewTabCreated: resolve,
+           };
+@@ -360,6 +361,9 @@ var BrowserCommands = {
+       return;
+     }
+ 
++    if (window.Hedgehog?.pinnedCloseCommand()) {
++      return;
++    }
+     // In a multi-select context, close all selected tabs
+     // pinned tabs excluded if closed using keyboard
+     if (gBrowser.multiSelectedTabsCount) {
+@@ -580,6 +584,9 @@ var BrowserCommands = {
+   },
+ 
+   downloadsUI() {
++    if (window.Hedgehog?.showDownloads()) {
++      return;
++    }
+     if (PrivateBrowsingUtils.isWindowPrivate(window)) {
+       openTrustedLinkIn("about:downloads", "tab");
+     } else {

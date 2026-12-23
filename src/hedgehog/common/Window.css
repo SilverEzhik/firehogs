@@ -1,0 +1,27 @@
+@import url("resource:///modules/hedgehog/Columns.css");
+@import url("resource:///modules/hedgehog/Peek.css");
+@import url("resource:///modules/hedgehog/DownloadShelf.css");
+
+.hedgehog-snapshot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+  background: var(--background-color-canvas);
+  z-index: 5;
+  cursor: pointer;
+}
+/* Slightly dim inactive pages, without washing out shadows or blurring text.
+   A live document's temporary paint cover remains untinted. */
+.hedgehog-placeholder {
+  filter: brightness(0.92);
+}
+
+/* With one tab the tab strip hides and the nav-bar becomes the titlebar. Drop
+   its titlebar spacers, as Firefox does for vertical tabs, so no blank space
+   sits beside the window buttons or after the menu button. */
+:root:not([taskbartab]) #navigator-toolbox[tabs-hidden] > #nav-bar > .titlebar-spacer {
+  display: none;
+}

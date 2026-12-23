@@ -1,0 +1,53 @@
+diff --git a/browser/components/tabbrowser/content/tabsplitview.mjs b/browser/components/tabbrowser/content/tabsplitview.mjs
+index 6c5df120a999f6f8901001d7af3ff8dfb0207447..633dfee9e47f418e6ccd59d7ef30837569d79b36 100644
+--- a/browser/components/tabbrowser/content/tabsplitview.mjs
++++ b/browser/components/tabbrowser/content/tabsplitview.mjs
+@@ -26,7 +26,7 @@ const updateUrlbarButton = new DeferredTask(() => {
+   const button = /** @type {XULElement} */ (
+     document.getElementById("split-view-button")
+   );
+-  if (activeSplitView) {
++  if (activeSplitView && !activeSplitView.columns) {
+     const activeIndex = activeSplitView.tabs.indexOf(selectedTab);
+     button.hidden = false;
+     button.setAttribute("data-active-index", String(activeIndex));
+@@ -164,7 +164,9 @@ export class MozTabSplitViewWrapper extends MozXULElement {
+             // tab is "1 of 2" in the split view, for example.
+             tab.setAttribute("aria-posinset", String(index + 1));
+             tab.setAttribute("aria-setsize", String(this.tabs.length));
+-            tab.updateSplitViewAriaLabel(index);
++            if (!this.columns) {
++              tab.updateSplitViewAriaLabel(index);
++            }
+           });
+           this.dispatchEvent(
+             new CustomEvent("SplitViewTabChange", {
+@@ -176,6 +178,7 @@ export class MozTabSplitViewWrapper extends MozXULElement {
+         }
+ 
+         if (
++          !this.columns &&
+           this.tabs.length == 1 &&
+           mutations.some(mutation => mutation.removedNodes.length == 1)
+         ) {
+@@ -190,6 +193,11 @@ export class MozTabSplitViewWrapper extends MozXULElement {
+     });
+   }
+ 
++  // A Firehogs Miller column row: any number of tabs, laid out by Firehogs.
++  get columns() {
++    return this.hasAttribute("hedgehog-columns");
++  }
++
+   get splitViewId() {
+     return parseInt(this.getAttribute("splitViewId"));
+   }
+@@ -340,7 +348,7 @@ export class MozTabSplitViewWrapper extends MozXULElement {
+    */
+   addTabs(tabs, { isSessionRestore = false, indexOfReplacedTab = -1 } = {}) {
+     for (let tab of tabs) {
+-      if (tab.pinned) {
++      if (tab.pinned && !this.columns) {
+         return;
+       }
+       let tabToMove =

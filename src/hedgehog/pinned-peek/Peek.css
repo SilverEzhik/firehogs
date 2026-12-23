@@ -1,0 +1,50 @@
+#hedgehog-pinned-peek {
+  --panel-border-radius: var(--border-radius-large);
+  --panel-padding: 0;
+}
+.hedgehog-peek-content {
+  box-sizing: border-box;
+  /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- no size token fits the peek panel. */
+  width: min(320px, 90vw);
+  padding: var(--space-small);
+  color: var(--panel-text-color);
+}
+.hedgehog-peek-items {
+  display: flex;
+  flex-direction: column;
+  /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- no size token fits the peek panel. */
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hedgehog-peek-item {
+  display: block;
+  padding: var(--space-medium);
+  border-radius: calc(var(--panel-border-radius) - var(--space-small));
+  text-decoration: none;
+  color: inherit;
+  font: inherit;
+}
+.hedgehog-peek-item:hover {
+  background-color: var(--button-background-color-ghost-hover);
+}
+.hedgehog-peek-item:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-outline-inset);
+}
+.hedgehog-peek-item strong,
+.hedgehog-peek-item p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hedgehog-peek-item strong {
+  -webkit-line-clamp: 2;
+  font-weight: var(--font-weight-semibold);
+}
+.hedgehog-peek-item p {
+  margin: var(--space-xsmall) 0 0;
+  line-height: 1.4;
+  color: var(--text-color-deemphasized);
+  -webkit-line-clamp: 2;
+}

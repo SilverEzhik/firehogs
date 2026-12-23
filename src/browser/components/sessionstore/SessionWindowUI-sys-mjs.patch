@@ -1,0 +1,44 @@
+diff --git a/browser/components/sessionstore/SessionWindowUI.sys.mjs b/browser/components/sessionstore/SessionWindowUI.sys.mjs
+index 05fe0407897f7aaa3a1649121197421c402c37a0..a51078dafb51a05737f790fead9ef8a3262349a6 100644
+--- a/browser/components/sessionstore/SessionWindowUI.sys.mjs
++++ b/browser/components/sessionstore/SessionWindowUI.sys.mjs
+@@ -124,7 +124,13 @@ export var SessionWindowUI = {
+       // aIndex is undefined if the function is called without a specific tab to restore.
+       let tabsToRemove =
+         aIndex !== undefined ? [aIndex] : new Array(lastClosedTabCount).fill(0);
+-      for (let index of tabsToRemove) {
++      // Tabs closed together from one split view reopen as that split view.
++      // They reopen newest first, so its last tab comes back first.
++      let closedStates = lazy.SessionStore.getClosedTabDataForWindow(
++        sourceWindow
++      ).map(closed => closed.state);
++      let splitViews = new Map();
++      for (let [i, index] of tabsToRemove.entries()) {
+         if (
+           lazy.SessionStore.getClosedTabCountForWindow(sourceWindow) > index
+         ) {
+@@ -134,6 +140,24 @@ export var SessionWindowUI = {
+             targetWindow
+           );
+           tabsRemoved = true;
++          let state = closedStates[aIndex ?? i];
++          if (state?.splitViewId) {
++            let splitView = splitViews.get(state.splitViewId) ?? {
++              columns: !!state.splitViewColumns,
++              tabs: [],
++            };
++            splitView.tabs.push(tab);
++            splitViews.set(state.splitViewId, splitView);
++          }
++        }
++      }
++      for (let { columns, tabs } of splitViews.values()) {
++        if (tabs.length > 1 || columns) {
++          tabs.reverse();
++          targetWindow.gBrowser.addTabSplitView(tabs, {
++            columns,
++            insertBefore: tabs[0],
++          });
+         }
+       }
+     }

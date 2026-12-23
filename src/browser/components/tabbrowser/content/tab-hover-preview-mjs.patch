@@ -1,0 +1,121 @@
+diff --git a/browser/components/tabbrowser/content/tab-hover-preview.mjs b/browser/components/tabbrowser/content/tab-hover-preview.mjs
+index 47dfbef9aeb265bab8f7132b58faa21d59be4b6b..3c5553d845b52b0561ed7f223a5a5c5105031d29 100644
+--- a/browser/components/tabbrowser/content/tab-hover-preview.mjs
++++ b/browser/components/tabbrowser/content/tab-hover-preview.mjs
+@@ -83,6 +83,7 @@ export default class TabHoverPanelSet {
+       this.#win.document.getElementById("tab-note-preview-panel"),
+       this
+     );
++    this.extraPanels = this.#win.Hedgehog?.hoverPanels(this) ?? [];
+ 
+     this.#setExternalPopupListeners();
+     this.#win.gBrowser.tabContainer.addEventListener("dragstart", event => {
+@@ -108,7 +109,7 @@ export default class TabHoverPanelSet {
+    * @param {MozTabbrowserTab|MozTabbrowserTabGroup} tabOrGroup - The tab or group to activate the panel on.
+    */
+   activate(tabOrGroup) {
+-    if (!this.shouldActivate()) {
++    if (!this.shouldActivate() || this.#activePanel?.holdsHover?.(tabOrGroup)) {
+       return;
+     }
+ 
+@@ -117,8 +118,11 @@ export default class TabHoverPanelSet {
+       if (tabOrGroup._noteIconHover) {
+         return;
+       }
+-      this.#setActivePanel(this.tabPanel);
+-      this.tabPanel.activate(tabOrGroup);
++      this.activatePanel(
++        this.extraPanels.find(panel => panel.wantsHover(tabOrGroup)) ??
++          this.tabPanel,
++        tabOrGroup
++      );
+     } else if (lazy.Tabbrowser.isTabGroup(tabOrGroup)) {
+       if (!tabOrGroup.collapsed) {
+         return;
+@@ -154,6 +158,9 @@ export default class TabHoverPanelSet {
+     if (tab || !tabOrGroup) {
+       this.tabPanel.deactivate(tab, { force });
+       this.tabNotePanel.deactivate(tab, { force });
++      for (let panel of this.extraPanels) {
++        panel.deactivate(tab, { force });
++      }
+     }
+ 
+     if (lazy.Tabbrowser.isTabGroup(tabOrGroup) || !tabOrGroup) {
+@@ -176,6 +183,14 @@ export default class TabHoverPanelSet {
+     this.tabNotePanel.deactivate(tab);
+   }
+ 
++  /**
++   * Makes `panel` the open hover panel and activates it on `tab`.
++   */
++  activatePanel(panel, tab) {
++    this.#setActivePanel(panel);
++    panel.activate(tab);
++  }
++
+   #setActivePanel(panel) {
+     if (this.#activePanel && this.#activePanel != panel) {
+       this.requestDeactivate(this.#activePanel, { force: true });
+@@ -240,8 +255,17 @@ export default class TabHoverPanelSet {
+     }
+   }
+ 
++  get #panels() {
++    return [
++      this.tabPanel,
++      this.tabGroupPanel,
++      this.tabNotePanel,
++      ...this.extraPanels,
++    ];
++  }
++
+   forceReset() {
+-    for (let panel of [this.tabPanel, this.tabGroupPanel, this.tabNotePanel]) {
++    for (let panel of this.#panels) {
+       this.#clearDeactivateTimer(panel);
+       panel.onBeforeHide();
+       panel.panelElement.hidePopup();
+@@ -260,9 +284,7 @@ export default class TabHoverPanelSet {
+    * @returns {boolean}
+    */
+   isHoverPanel(node) {
+-    return [this.tabPanel, this.tabGroupPanel, this.tabNotePanel].some(
+-      panel => panel.panelElement == node
+-    );
++    return this.#panels.some(panel => panel.panelElement == node);
+   }
+ 
+   shouldActivate() {
+@@ -298,9 +320,7 @@ export default class TabHoverPanelSet {
+       this.#win.addEventListener(eventName, ev => {
+         const { target } = ev;
+         if (
+-          target !== this.tabPanel.panelElement &&
+-          target !== this.tabGroupPanel.panelElement &&
+-          target !== this.tabNotePanel.panelElement &&
++          !this.isHoverPanel(target) &&
+           (target.nodeName == "panel" || target.nodeName == "menupopup")
+         ) {
+           this.#openPopups[setMethod](target);
+@@ -552,7 +572,7 @@ class TabPanel extends HoverPanel {
+     thumbnailCanvas.height = 140 * this.win.devicePixelRatio;
+ 
+     lazy.PageThumbs.captureTabPreviewThumbnail(
+-      tab.linkedBrowser,
++      this.win.Hedgehog?.previewBrowser(tab) || tab.linkedBrowser,
+       thumbnailCanvas
+     )
+       .then(captured => {
+@@ -579,7 +599,9 @@ class TabPanel extends HoverPanel {
+     if (!this.#tab || !this.#tab.linkedBrowser) {
+       return "";
+     }
+-    return this.getPrettyURI(this.#tab.linkedBrowser.currentURI.spec);
++    const browser =
++      this.win.Hedgehog?.previewBrowser(this.#tab) || this.#tab.linkedBrowser;
++    return this.getPrettyURI(browser.currentURI.spec);
+   }
+ 
+   get #displayPids() {

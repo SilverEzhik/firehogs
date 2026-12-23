@@ -1,0 +1,15 @@
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-hedgehog
+ac_add_options --enable-application=browser
+ac_add_options --enable-release
+ac_add_options --disable-updater
+ac_add_options --with-app-name=firehogs
+# Websites must see stock Firefox: the user agent takes its name from here.
+ac_add_options --with-app-basename=Firefox
+# Keep the OS registration distinct from Firefox's.
+ac_add_options --with-distribution-id=jp.ezhik
+# Cache compiled objects across rebuilds and Firefox updates.
+if [ -x "$HOME/.mozbuild/sccache/sccache" ]; then
+  ac_add_options --with-ccache="$HOME/.mozbuild/sccache/sccache"
+fi
+# LLVM strip cannot parse the LC_DYLD_ENVIRONMENT command Firefox links into the app.
+export STRIP="$(xcrun -f strip)"

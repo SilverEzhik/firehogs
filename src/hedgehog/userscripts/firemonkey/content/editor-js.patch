@@ -1,0 +1,14 @@
+diff --git a/hedgehog/userscripts/firemonkey/content/editor.js b/hedgehog/userscripts/firemonkey/content/editor.js
+--- a/hedgehog/userscripts/firemonkey/content/editor.js
++++ b/hedgehog/userscripts/firemonkey/content/editor.js
+@@ -252,7 +252,9 @@
+     return this.editor.getValue();
+   }
+ 
+-  static set(str = '') {
++  // Firehogs: scripts from the scripts folder are edited in another app
++  static set(str = '', readOnly = false) {
++    this.editor.updateOptions({readOnly});
+     const language = this.isJS(str) ? 'javascript' : 'css';
+     monaco.editor.setModelLanguage(this.model, language);
+     // monaco.editor.setTheme(this.dark.matches ? 'vs-dark-fm' : 'vs');

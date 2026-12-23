@@ -1,0 +1,41 @@
+diff --git a/toolkit/xre/MacApplicationDelegate.mm b/toolkit/xre/MacApplicationDelegate.mm
+index 75c0af1cca36c49e9ccb43fcada3df280fafab7a..65ec93bfc8ecf15741c5f4d188e6cc834bd00e60 100644
+--- a/toolkit/xre/MacApplicationDelegate.mm
++++ b/toolkit/xre/MacApplicationDelegate.mm
+@@ -48,6 +48,10 @@
+ #include "mozilla/NeverDestroyed.h"
+ #include "MacAutoreleasePool.h"
+ 
++void HedgehogLinksInit();
++void HedgehogLinkReceived(NSAppleEventDescriptor* event);
++void HedgehogLinksOpened();
++
+ @interface MacApplicationDelegate : NSObject <NSApplicationDelegate> {
+ }
+ 
+@@ -417,6 +421,7 @@ - (void)applicationDidFinishLaunching:(NSNotification*)notification {
+ 
+ - (void)applicationWillFinishLaunching:(NSNotification*)notification {
+   LOG_STARTUP_RUN_LOOP_EVENT("willfinish");
++  HedgehogLinksInit();
+   // We provide our own full screen menu item, so we don't want the OS providing
+   // one as well.
+   [[NSUserDefaults standardUserDefaults]
+@@ -496,6 +501,7 @@ - (BOOL)openURLs:(NSArray<NSURL*>*)urls {
+ #ifdef MOZ_BUILD_APP_IS_BROWSER
+   NSAppleEventDescriptor* event =
+       NSAppleEventManager.sharedAppleEventManager.currentAppleEvent;
++  HedgehogLinkReceived(event);
+   if (event.eventClass == kInternetEventClass && event.eventID == kAEGetURL) {
+     if (@available(macOS 15.0, *)) {
+       constexpr AEKeyword kActivationExpected = 'aapd';
+@@ -545,6 +551,9 @@ - (BOOL)openURLs:(NSArray<NSURL*>*)urls {
+     return NO;
+   }
+   rv = cmdLine->Run();
++#ifdef MOZ_BUILD_APP_IS_BROWSER
++  HedgehogLinksOpened();
++#endif
+   if (NS_FAILED(rv)) {
+     return NO;
+   }

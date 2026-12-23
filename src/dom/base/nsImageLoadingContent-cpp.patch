@@ -1,0 +1,40 @@
+diff --git a/dom/base/nsImageLoadingContent.cpp b/dom/base/nsImageLoadingContent.cpp
+index 94a5c4acf3dbd231ab499f22eb87f1aac7b3e7d2..f6395d50925953709746a89e5e6368b548611eba 100644
+--- a/dom/base/nsImageLoadingContent.cpp
++++ b/dom/base/nsImageLoadingContent.cpp
+@@ -1373,15 +1373,28 @@ already_AddRefed<Promise> nsImageLoadingContent::RecognizeCurrentImageText(
+               // Note: These points are not actually CSSPixels, but a
+               // DOMQuad is a conveniently similar structure that can store
+               // these values.
+-              CSSPoint points[4];
+-              points[0] = CSSPoint(quad.points()[0].x, quad.points()[0].y);
+-              points[1] = CSSPoint(quad.points()[1].x, quad.points()[1].y);
+-              points[2] = CSSPoint(quad.points()[2].x, quad.points()[2].y);
+-              points[3] = CSSPoint(quad.points()[3].x, quad.points()[3].y);
+-
+-              imageText->mQuad = new DOMQuad(global, points);
++              auto toQuad = [&](const nsTArray<ImagePoint>& aPoints) {
++                CSSPoint points[4];
++                for (size_t i = 0; i < 4; ++i) {
++                  points[i] = CSSPoint(aPoints[i].x, aPoints[i].y);
++                }
++                return new DOMQuad(global, points);
++              };
++
++              imageText->mQuad = toQuad(quad.points());
+               imageText->mConfidence = quad.confidence();
+               imageText->mString = quad.string();
++              for (const auto& word : quad.words()) {
++                ImageTextWord* imageWord =
++                    imageText->mWords.AppendElement(fallible);
++                if (!imageWord) {
++                  domPromise->MaybeReject(NS_ERROR_OUT_OF_MEMORY);
++                  return;
++                }
++                imageWord->mStart = word.start();
++                imageWord->mLength = word.length();
++                imageWord->mQuad = toQuad(word.points());
++              }
+             }
+             domPromise->MaybeResolve(std::move(imageTexts));
+           });

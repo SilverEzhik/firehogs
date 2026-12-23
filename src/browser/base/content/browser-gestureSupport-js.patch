@@ -1,0 +1,25 @@
+diff --git a/browser/base/content/browser-gestureSupport.js b/browser/base/content/browser-gestureSupport.js
+index 89aef994819370b0577923f488690558f010cdec..f3dc4b6848494b8e50f60d2fcd004ec507e908cf 100644
+--- a/browser/base/content/browser-gestureSupport.js
++++ b/browser/base/content/browser-gestureSupport.js
+@@ -233,7 +233,10 @@ var gGestureSupport = {
+     // no business navigating: its back/forward buttons are hidden and their
+     // keys disabled. Swipes run the command directly rather than through the
+     // keyset, so they have to be turned away here too.
+-    if (document.documentElement.hasAttribute("cropped-mini-window")) {
++    if (
++      document.documentElement.hasAttribute("cropped-mini-window") ||
++      gBrowser.tabpanels.hasAttribute("hedgehog-columns")
++    ) {
+       return false;
+     }
+ 
+@@ -901,7 +904,7 @@ var gHistorySwipeAnimation = {
+    * @return true if there is a previous page in history, false otherwise.
+    */
+   canGoBack: function HSA_canGoBack() {
+-    return gBrowser.webNavigation.canGoBack;
++    return gBrowser.webNavigation.canGoBack || !!window.Hedgehog?.canBack();
+   },
+ 
+   /**

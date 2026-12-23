@@ -1,0 +1,14 @@
+diff --git a/docshell/shistory/nsISHistory.idl b/docshell/shistory/nsISHistory.idl
+index 82655bf730406d1653d29d87839b49debd0a8346..10d960a220a92fb1386d6c7d9586d8510385f562 100644
+--- a/docshell/shistory/nsISHistory.idl
++++ b/docshell/shistory/nsISHistory.idl
+@@ -94,6 +94,9 @@ interface nsISHistory: nsISupports
+    */
+   void purgeHistory(in long aNumEntries);
+ 
++  // Firehogs: removes the entries after the current one.
++  void truncateForward();
++
+   /**
+    * Called to register a listener for the session history component.
+    * Listeners are notified when pages are loaded or purged from history.

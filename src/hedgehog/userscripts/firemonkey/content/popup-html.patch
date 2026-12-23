@@ -1,0 +1,11 @@
+diff --git a/hedgehog/userscripts/firemonkey/content/popup.html b/hedgehog/userscripts/firemonkey/content/popup.html
+--- a/hedgehog/userscripts/firemonkey/content/popup.html
++++ b/hedgehog/userscripts/firemonkey/content/popup.html
+@@ -41,6 +41,7 @@
+ 
+         <div class="buttons">
+           <button type="button" data-i18n="options|title"><img src="../image/settings.svg" alt=""></button>
++          <button type="button" data-i18n="scriptsFolder|title"><img src="../image/folder.svg" alt=""></button>
+           <button type="button" data-i18n="newJS|title"><img src="../image/plus.svg" alt=""><img src="../image/js.svg" alt=""></button>
+           <button type="button" data-i18n="newCSS|title"><img src="../image/plus.svg" alt=""><img src="../image/css.svg" alt=""></button>
+           <button type="button" data-i18n="help|title"><img src="../image/help.svg" alt=""></button>

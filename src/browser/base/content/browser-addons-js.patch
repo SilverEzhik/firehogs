@@ -1,0 +1,18 @@
+diff --git a/browser/base/content/browser-addons.js b/browser/base/content/browser-addons.js
+index d380089ca59a0728e9378503934b4c6c0432b8af..cd1550c9c3339e1633dcd72cb632b06e50c66695 100644
+--- a/browser/base/content/browser-addons.js
++++ b/browser/base/content/browser-addons.js
+@@ -1997,11 +1997,11 @@ var BrowserAddonUI = {
+         const target = isBlankPageURL(gBrowser.currentURI.spec)
+           ? "current"
+           : "tab";
+-        openTrustedLinkIn("about:addons", target);
++        openTrustedLinkIn("about:addons", target, { relatedToCurrent: true });
+       } else {
+         // This must be a new load, else the ping/pong would have
+         // found the window above.
+-        switchToTabHavingURI("about:addons", true);
++        switchToTabHavingURI("about:addons", true, { relatedToCurrent: true });
+       }
+ 
+       Services.obs.addObserver(function observer(aSubject, aTopic) {

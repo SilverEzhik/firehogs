@@ -1,0 +1,122 @@
+diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
+index b8dbcfda7392a220d8fd15a25a68f3962b2725d4..fb56d8ba14eab8c9e92073d72087e22315ee183e 100644
+--- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
++++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
+@@ -963,6 +963,9 @@ export class Tabbrowser {
+    *   `browser.navigation.requireUserInteraction` pref.
+    */
+   goBack(requireUserInteraction) {
++    if (this.documentGlobal.Hedgehog?.back()) {
++      return;
++    }
+     return this.selectedBrowser.goBack(requireUserInteraction);
+   }
+ 
+@@ -974,6 +977,9 @@ export class Tabbrowser {
+    *   `browser.navigation.requireUserInteraction` pref.
+    */
+   goForward(requireUserInteraction) {
++    if (this.documentGlobal.Hedgehog?.forward()) {
++      return;
++    }
+     return this.selectedBrowser.goForward(requireUserInteraction);
+   }
+ 
+@@ -1534,7 +1540,11 @@ export class Tabbrowser {
+ 
+   #isBrowserInActiveSplitView(browser) {
+     let tab = this.getTabForBrowser(browser);
+-    return this.#activeSplitView && tab?.splitview === this.#activeSplitView;
++    return (
++      this.#activeSplitView &&
++      !this.#activeSplitView.columns &&
++      tab?.splitview === this.#activeSplitView
++    );
+   }
+ 
+   readNotificationBox(aBrowser) {
+@@ -4160,7 +4170,7 @@ export class Tabbrowser {
+    */
+   addTabSplitView(
+     tabs,
+-    { id = null, insertBefore = null, trigger = null } = {}
++    { id = null, insertBefore = null, trigger = null, columns = false } = {}
+   ) {
+     if (!tabs?.length) {
+       throw new Error("Cannot create split view with zero tabs");
+@@ -4175,6 +4185,7 @@ export class Tabbrowser {
+     }
+ 
+     let splitview = this.#createTabSplitView(id);
++    splitview.toggleAttribute("hedgehog-columns", columns);
+     this.tabContainer.insertBefore(
+       splitview,
+       insertBefore?.splitview ?? insertBefore
+@@ -6270,6 +6281,9 @@ export class Tabbrowser {
+       metricsContext,
+     } = {}
+   ) {
++    if (this.documentGlobal.Hedgehog?.beforeRemoveTabs(tabs, arguments[1])) {
++      return;
++    }
+     // When 'closeWindowWithLastTab' pref is enabled, closing all tabs
+     // can be considered equivalent to closing the window.
+     if (
+@@ -6476,6 +6490,9 @@ export class Tabbrowser {
+       metricsContext,
+     } = {}
+   ) {
++    if (this.documentGlobal.Hedgehog?.beforeRemoveTab(aTab)) {
++      return;
++    }
+     if (UserInteraction.running("browser.tabs.opening", this.documentGlobal)) {
+       UserInteraction.finish("browser.tabs.opening", this.documentGlobal);
+     }
+@@ -7606,17 +7623,18 @@ export class Tabbrowser {
+     // so we need to toggle 'hidden' to make swapping work in this case.
+     ourBrowserContainer.hidden = otherBrowserContainer.hidden = false;
+ 
++    // Swap permanentKey properties first: swapping docshells caches each
++    // browser's key in its browsing context (SetCrossGroupEmbedderElement).
++    let ourPermanentKey = ourBrowser.permanentKey;
++    ourBrowser.permanentKey = aOtherBrowser.permanentKey;
++    aOtherBrowser.permanentKey = ourPermanentKey;
++
+     // Swap the docshells
+     ourBrowser.swapDocShells(aOtherBrowser);
+ 
+     ourBrowserContainer.hidden = ourBrowserContainerWasHidden;
+     otherBrowserContainer.hidden = otherBrowserContainerWasHidden;
+ 
+-    // Swap permanentKey properties.
+-    let ourPermanentKey = ourBrowser.permanentKey;
+-    ourBrowser.permanentKey = aOtherBrowser.permanentKey;
+-    aOtherBrowser.permanentKey = ourPermanentKey;
+-
+     // Restore the progress listener
+     tabListener = new TabProgressListener(
+       aOurTab,
+@@ -8336,7 +8354,7 @@ export class Tabbrowser {
+     if (!Tabbrowser.isTab(aTab)) {
+       throw new Error("Can only move a tab into a split view wrapper");
+     }
+-    if (aTab.pinned) {
++    if (aTab.pinned && !aSplitViewWrapper.columns) {
+       return;
+     }
+     if (
+@@ -8614,6 +8632,14 @@ export class Tabbrowser {
+    *    The new tab in the current window, null if the tab couldn't be adopted.
+    */
+   adoptTab(aTab, { elementIndex, tabIndex, selectTab = false } = {}) {
++    const shared = this.documentGlobal.Hedgehog?.adoptSharedTab(aTab, {
++      elementIndex,
++      tabIndex,
++      selectTab,
++    });
++    if (shared !== undefined) {
++      return shared;
++    }
+     // Swap the dropped tab with a new one we create and then close
+     // it in the other window (making it seem to have moved between
+     // windows). We also ensure that the tab we create to swap into has

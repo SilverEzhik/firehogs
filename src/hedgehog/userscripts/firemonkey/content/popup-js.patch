@@ -1,0 +1,15 @@
+diff --git a/hedgehog/userscripts/firemonkey/content/popup.js b/hedgehog/userscripts/firemonkey/content/popup.js
+--- a/hedgehog/userscripts/firemonkey/content/popup.js
++++ b/hedgehog/userscripts/firemonkey/content/popup.js
+@@ -46,6 +46,11 @@
+       case 'help':
+         browser.tabs.create({url: '/content/options.html?help'});
+         break;
++
++      // Firehogs: scripts folder
++      case 'scriptsFolder':
++        browser.userscriptsFolder.reveal();
++        break;
+     }
+     window.close();
+   }

@@ -1,0 +1,28 @@
+diff --git a/hedgehog/userscripts/firemonkey/content/options.html b/hedgehog/userscripts/firemonkey/content/options.html
+--- a/hedgehog/userscripts/firemonkey/content/options.html
++++ b/hedgehog/userscripts/firemonkey/content/options.html
+@@ -7,6 +7,7 @@
+     <link href="../image/icon.svg" rel="icon" type="image/svg+xml">
+     <link href="options.css" rel="stylesheet">
+     <script src="options.js" type="module"></script>
++    <script src="folder-options.js" type="module"></script>
+ 
+     <!-- custom style -->
+     <style></style>
+@@ -35,7 +36,16 @@
+       <!-- user options -->
+       <section class="options">
+         <fieldset>
++          <!-- Firehogs: scripts folder -->
++          <label data-i18n="scriptsFolder"></label>
++          <p class="description" data-i18n="scriptsFolderDescription"></p>
+           <div class="buttons">
++            <code id="scriptsFolder"></code>
++            <button type="button" id="chooseScriptsFolder" data-i18n="chooseFolder"></button>
++            <button type="button" id="showScriptsFolder" data-i18n="showInFinder"></button>
++          </div>
++
++          <div class="buttons">
+             <label class="button" data-i18n="import"><input type="file" id="file" accept=".json"></label>
+             <button type="button" id="export" data-i18n="export"></button>
+             <button type="button" data-i18n="importFromUrl"></button>

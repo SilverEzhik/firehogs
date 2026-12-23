@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="alternate" type="application/rss+xml" title="Fixture feed" href="feed.xml">
+<title>Firefox fork browser test</title>
+<style>
+  body { margin: 0; font: 18px system-ui; background: #f3f0eb; color: #20232b; }
+  header { height: 100px; padding: 24px; background: #194f80; color: white; }
+  main { min-height: 2400px; padding: 24px; background: linear-gradient(#f3f0eb, #b1cbd9); }
+  input { font: inherit; padding: 8px; }
+</style>
+<header>Viewport, scroll, and input preservation fixture</header>
+<main>
+  <input id="draft" value="original">
+  <a id="child" href="page.html?child" target="_blank">Open a child page</a>
+  <a id="next" href="page.html?next">Navigate in this tab</a>
+</main>
+<script>
+  window.fixtureIdentity = crypto.randomUUID();
+</script>

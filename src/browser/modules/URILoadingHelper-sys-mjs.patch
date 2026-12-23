@@ -1,0 +1,83 @@
+diff --git a/browser/modules/URILoadingHelper.sys.mjs b/browser/modules/URILoadingHelper.sys.mjs
+index a809517f28fa8eb4b37147009fe769bac38b1242..b775acdb76d1a278b81f722cdbcd39b1a969dd16 100644
+--- a/browser/modules/URILoadingHelper.sys.mjs
++++ b/browser/modules/URILoadingHelper.sys.mjs
+@@ -59,9 +59,9 @@ function saveLink(window, url, params) {
+   }
+ }
+ 
+-function openInWindow(url, params, sourceWindow) {
++function openInWindow(url, params, sourceWindow = null) {
+   let {
+-    referrerInfo,
++    referrerInfo = new lazy.ReferrerInfo(Ci.nsIReferrerInfo.EMPTY, true, null),
+     forceNonPrivate,
+     triggeringRemoteType,
+     forceAllowDataURI,
+@@ -84,6 +84,9 @@ function openInWindow(url, params, sourceWindow) {
+   // restoring a persisted fullscreen sizemode and taking a Space of their own.
+   const CHROMELESS_FEATURES = `resizable,minimizable,titlebar,close,suppressinitialfullscreen${chromelessDimensions}`;
+   let features = `chrome,dialog=no,${chromeless ? CHROMELESS_FEATURES : "all"}`;
++  if (params.hedgehogMini) {
++    features = "chrome,dialog=no,all,suppressanimation,width=520,height=720";
++  }
+   if (chromeless && params.shouldCenter) {
+     let screen = sourceWindow.screen;
+     let cssToDesktopScale =
+@@ -141,6 +144,9 @@ function openInWindow(url, params, sourceWindow) {
+   if (params.fromExternal !== undefined) {
+     extraOptions.setPropertyAsBool("fromExternal", params.fromExternal);
+   }
++  if (params.hedgehogMini) {
++    extraOptions.setPropertyAsBool("hedgehogMini", true);
++  }
+   if (globalHistoryOptions?.triggeringSponsoredURL) {
+     extraOptions.setPropertyAsACString(
+       "triggeringSponsoredURL",
+@@ -260,10 +266,15 @@ function openInWindow(url, params, sourceWindow) {
+     features,
+     sa
+   );
++  return win;
+ }
+ 
+ function openInCurrentTab(targetBrowser, url, uriObj, params) {
+-  let loadFlags = Ci.nsIWebNavigation.LOAD_FLAGS_NONE;
++  let loadFlags =
++    targetBrowser.documentGlobal?.Hedgehog?.loadFlagsFor(
++      targetBrowser,
++      uriObj
++    ) ?? Ci.nsIWebNavigation.LOAD_FLAGS_NONE;
+ 
+   if (params.allowThirdPartyFixup) {
+     loadFlags |= Ci.nsIWebNavigation.LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP;
+@@ -380,6 +391,8 @@ function _createNullPrincipalFromTabUserContextId(tab = null) {
+ }
+ 
+ export const URILoadingHelper = {
++  openInWindow,
++
+   /**
+    * Opens a URL in the place given by ``where``, which can be:
+    *
+@@ -559,6 +572,10 @@ export const URILoadingHelper = {
+       where = "window";
+     }
+ 
++    if (where == "window" && w?.Hedgehog?.openLinkInNewWindow(url, params)) {
++      return;
++    }
++
+     if (!w || where == "window") {
+       openInWindow(url, params, w || window);
+       return;
+@@ -759,7 +776,8 @@ export const URILoadingHelper = {
+     if (
+       top.document.documentElement.getAttribute("windowtype") ==
+         "navigator:browser" &&
+-      !top.document.documentElement.hasAttribute("mini-window") &&
++      (!top.document.documentElement.hasAttribute("mini-window") ||
++        top.document.documentElement.hasAttribute("hedgehog-mini")) &&
+       (!skipPopups || top.toolbar.visible) &&
+       (!skipTaskbarTabs ||
+         !top.document.documentElement.hasAttribute("taskbartab")) &&

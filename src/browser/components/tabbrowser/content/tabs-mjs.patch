@@ -1,0 +1,36 @@
+diff --git a/browser/components/tabbrowser/content/tabs.mjs b/browser/components/tabbrowser/content/tabs.mjs
+index 5bdbf026ef0dc8ea687013f68d6c0540f4657169..a7d78cadcd00c77007526020b144d9d2980f2f37 100644
+--- a/browser/components/tabbrowser/content/tabs.mjs
++++ b/browser/components/tabbrowser/content/tabs.mjs
+@@ -859,6 +859,10 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+     if (pinnedChildren?.at(-1)?.id == "pinned-tabs-container-periphery") {
+       pinnedChildren.pop();
+     }
++    // Firehogs keeps a pinned tab's Miller column row among the pinned tabs.
++    pinnedChildren = pinnedChildren.flatMap(child =>
++      isSplitViewWrapper(child) ? child.tabs : child
++    );
+     let unpinnedChildren = Array.from(this.arrowScrollbox.children);
+     // remove arrowScrollbox periphery element.
+     unpinnedChildren.pop();
+@@ -885,7 +889,10 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+   }
+ 
+   get allSplitViews() {
+-    let children = Array.from(this.arrowScrollbox.children);
++    let children = [
++      ...this.pinnedTabsContainer.children,
++      ...this.arrowScrollbox.children,
++    ];
+     let splitViews = [];
+     for (let node of children) {
+       if (node.tagName == "tab-split-view-wrapper") {
+@@ -977,6 +984,8 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+     for (let child of pinnedChildren) {
+       if (isTab(child)) {
+         focusableItems.push(child);
++      } else if (isSplitViewWrapper(child)) {
++        focusableItems.push(...child.tabs);
+       }
+     }
+     for (let child of unpinnedChildren) {

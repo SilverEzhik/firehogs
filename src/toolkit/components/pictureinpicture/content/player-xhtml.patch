@@ -1,0 +1,12 @@
+diff --git a/toolkit/components/pictureinpicture/content/player.xhtml b/toolkit/components/pictureinpicture/content/player.xhtml
+index 2cbb075fbedd53a2243ae1d618bfddc357c87bca..0229a915b7b0e9fd0fe00b1a36c031531a250885 100644
+--- a/toolkit/components/pictureinpicture/content/player.xhtml
++++ b/toolkit/components/pictureinpicture/content/player.xhtml
+@@ -7,6 +7,7 @@
+       xmlns:xul="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+       windowtype="Toolkit:PictureInPicture"
+       macnativefullscreen="false"
++      macfloatsoverfullscreen="true"
+       customtitlebar="true"
+       scrolling="false"
+       >

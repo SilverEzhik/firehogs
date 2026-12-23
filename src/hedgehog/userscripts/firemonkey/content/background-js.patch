@@ -1,0 +1,22 @@
+diff --git a/hedgehog/userscripts/firemonkey/content/background.js b/hedgehog/userscripts/firemonkey/content/background.js
+--- a/hedgehog/userscripts/firemonkey/content/background.js
++++ b/hedgehog/userscripts/firemonkey/content/background.js
+@@ -5,6 +5,7 @@
+ import {Migrate} from './migrate.js';
+ import {WebRequest} from './webrequest.js';
+ import {Installer} from './installer.js';
++import {Folder} from './folder.js';
+ import './api-message.js';
+ import './menus.js';
+ 
+@@ -32,6 +33,10 @@
+     // migrate after storage sync check
+     await Migrate.init(pref);
+ 
++    // Firehogs: scripts folder
++    await Folder.init(pref);
++    Folder.callback = e => this.onMessage(e);
++
+     // webRequest listener
+     WebRequest.init(pref);
+ 

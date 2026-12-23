@@ -1,0 +1,32 @@
+diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/components/BrowserContentHandler.sys.mjs
+index f20c90621a73fed5cee4410ec4af6762d07448ba..f51d17f455da11960f08c77ab386ae5207f511b4 100644
+--- a/browser/components/BrowserContentHandler.sys.mjs
++++ b/browser/components/BrowserContentHandler.sys.mjs
+@@ -1309,6 +1309,13 @@ function handURIToExistingBrowser(
+     return;
+   }
+ 
++  if (
++    ChromeUtils.importESModule(
++      "resource:///modules/hedgehog/MiniWindows.sys.mjs"
++    ).MiniWindows.openExternal(uri, location, forcePrivate, triggeringPrincipal)
++  ) {
++    return;
++  }
+   let openInWindow = ({ browserDOMWindow }) => {
+     browserDOMWindow.openURI(
+       uri,
+@@ -1765,8 +1772,12 @@ nsDefaultCommandLineHandler.prototype = {
+     }
+ 
+     if (urls.length) {
++      // Firehogs opens a single web link in a mini window, even at launch.
++      const isWeb =
++        urls.length == 1 &&
++        (urls[0].uri.schemeIs("http") || urls[0].uri.schemeIs("https"));
+       let shouldOpenInExistingWindow =
+-        cmdLine.state != Ci.nsICommandLine.STATE_INITIAL_LAUNCH &&
++        (cmdLine.state != Ci.nsICommandLine.STATE_INITIAL_LAUNCH || isWeb) &&
+         urls.filter(
+           ({ where }) => where == Ci.nsIBrowserDOMWindow.OPEN_DEFAULTWINDOW
+         ).length <= 1;

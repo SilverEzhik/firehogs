@@ -1,0 +1,56 @@
+diff --git a/browser/base/content/browser.js b/browser/base/content/browser.js
+index 7f605e959f7bfb7fa72c98bc96dff9875914f6ad..d359a66bf8e41ccceca64183f8a4d8fcd91250b0 100644
+--- a/browser/base/content/browser.js
++++ b/browser/base/content/browser.js
+@@ -881,9 +881,12 @@ function UpdateBackForwardCommands(aWebNavigation) {
+   // get inherited into anonymous content, broadcast to other widgets, etc.!
+   // Don't do it if the value hasn't changed! - dwh
+ 
++  const canGoBack = aWebNavigation.canGoBack || window.Hedgehog?.canBack();
+   var backDisabled = backCommand.hasAttribute("disabled");
++  const canGoForward =
++    aWebNavigation.canGoForward || window.Hedgehog?.canForward();
+   var forwardDisabled = forwardCommand.hasAttribute("disabled");
+-  if (backDisabled == aWebNavigation.canGoBack) {
++  if (backDisabled == canGoBack) {
+     if (backDisabled) {
+       backCommand.removeAttribute("disabled");
+     } else {
+@@ -891,7 +894,7 @@ function UpdateBackForwardCommands(aWebNavigation) {
+     }
+   }
+ 
+-  if (forwardDisabled == aWebNavigation.canGoForward) {
++  if (forwardDisabled == canGoForward) {
+     if (forwardDisabled) {
+       forwardCommand.removeAttribute("disabled");
+     } else {
+@@ -1759,6 +1762,7 @@ function OpenBrowserWindow(options) {
+   options.openerWindow ??= window;
+ 
+   let win = BrowserWindowTracker.openWindow(options);
++  window.Hedgehog?.openedWindow(win, options);
+ 
+   win.addEventListener(
+     "MozAfterPaint",
+@@ -3904,6 +3908,9 @@ function CanCloseWindow() {
+ let gLastWindowCloseTriggerHandled = false;
+ 
+ function WindowIsClosing(event) {
++  if (window.Hedgehog && !window.Hedgehog.prepareClose()) {
++    return false;
++  }
+   let source;
+   if (event) {
+     let target = event.sourceEvent?.target;
+@@ -5174,7 +5181,9 @@ var FirefoxViewHandler = {
+       this.tab = null;
+     }
+     if (!this.tab) {
+-      this.tab = gBrowser.addTrustedTab(viewURL);
++      this.tab = gBrowser.addTrustedTab(viewURL, {
++        eventDetail: { hedgehogTransientUI: true },
++      });
+       this.tab.addEventListener("TabClose", this, { once: true });
+       gBrowser.tabContainer.addEventListener("TabSelect", this);
+       window.addEventListener("activate", this);

@@ -1,0 +1,16 @@
+diff --git a/browser/components/sessionstore/TabState.sys.mjs b/browser/components/sessionstore/TabState.sys.mjs
+index dd70542d768543591f9b78f5109fde7b5d5e1f5a..8761ff903c580d4c3d284258f552836b755084df 100644
+--- a/browser/components/sessionstore/TabState.sys.mjs
++++ b/browser/components/sessionstore/TabState.sys.mjs
+@@ -193,7 +193,11 @@ class _TabState {
+ 
+     if (tab.splitview) {
+       tabData.splitViewId = tab.splitview.splitViewId;
++      if (tab.splitview.columns) {
++        tabData.splitViewColumns = true;
++      }
+     }
++    Object.assign(tabData, tab.documentGlobal.Hedgehog?.shared?.tabData(tab));
+ 
+     if (tab.canonicalUrl) {
+       let canonicalUrl = tab.canonicalUrl;

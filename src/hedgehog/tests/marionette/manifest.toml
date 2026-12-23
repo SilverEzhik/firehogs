@@ -1,0 +1,4 @@
+[DEFAULT]
+subsuite = "integration"
+
+["test_relaunch.py"]

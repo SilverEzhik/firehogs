@@ -1,0 +1,169 @@
+diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/tabbrowser/tabs.css
+index 8f3ac65e769339d76da6f74f6f8a52abe3bd1cad..d7873676fc71bf2776842a0efbb9289a5c5c14b8 100644
+--- a/browser/themes/shared/tabbrowser/tabs.css
++++ b/browser/themes/shared/tabbrowser/tabs.css
+@@ -1532,7 +1532,8 @@ tab-group > tab-split-view-wrapper {
+   --split-view-wrapper-padding: round(var(--space-xsmall), env(hairline));
+ 
+   display: grid;
+-  grid-template-columns: 1fr 1fr;
++  grid-auto-columns: 1fr;
++  grid-auto-flow: column;
+   margin-inline: var(--space-small);
+   padding: var(--split-view-wrapper-padding);
+   border-radius: var(--tab-border-radius);
+@@ -1614,7 +1615,7 @@ tab-group > tab-split-view-wrapper {
+        tab strips and for vertical expanded, with different @container names and the
+        same 211px min-width. */
+     #tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper & {
+-      &:first-child {
++      &:not(:last-child) {
+         @container vertical-tabs-container (min-width: 211px) {
+           tab-split-view-wrapper:not([hasactivetab]) & {
+             border-block-end: transparent;
+@@ -1622,7 +1623,7 @@ tab-group > tab-split-view-wrapper {
+         }
+       }
+ 
+-      &:last-child {
++      &:not(:first-child) {
+         @container tab-split-view-horizontal (min-width: 211px) {
+           .tab-content {
+             padding-inline-start: var(--space-medium);
+@@ -1632,13 +1633,13 @@ tab-group > tab-split-view-wrapper {
+     }
+ 
+     :root:not([sidebar-expand-on-hover]) #tabbrowser-tabs[orient="vertical"][expanded] tab-split-view-wrapper & {
+-      &:first-child {
++      &:not(:last-child) {
+         tab-split-view-wrapper:not([hasactivetab]) & {
+           border-block-end: transparent;
+         }
+       }
+ 
+-      &:last-child {
++      &:not(:first-child) {
+         @container vertical-tabs-container (min-width: 211px) {
+           .tab-content {
+             padding-inline-start: var(--space-medium);
+@@ -1648,7 +1649,7 @@ tab-group > tab-split-view-wrapper {
+     }
+ 
+     :root:not([sidebar-expand-on-hover]) #tabbrowser-tabs[orient="vertical"][expanded] tab-split-view-wrapper & {
+-      &:first-child {
++      &:not(:last-child) {
+         tab-split-view-wrapper:not([hasactivetab]) & {
+           border-block-end: transparent;
+         }
+@@ -1656,7 +1657,7 @@ tab-group > tab-split-view-wrapper {
+     }
+ 
+     :root:not([sidebar-expand-on-hover]) #tabbrowser-tabs[orient="vertical"][expanded] tab-split-view-wrapper & {
+-      &:first-child {
++      &:not(:last-child) {
+         tab-split-view-wrapper:not([hasactivetab]) & {
+           border-block-end: transparent;
+         }
+@@ -1687,11 +1688,11 @@ tab-group > tab-split-view-wrapper {
+     }
+   }
+ 
+-  .tabbrowser-tab:last-child > .tab-stack {
++  .tabbrowser-tab:not(:first-child) > .tab-stack {
+     border-inline-start: 1px solid transparent;
+   }
+ 
+-  &:not([hasactivetab]) .tabbrowser-tab:last-child > .tab-stack {
++  &:not([hasactivetab]) .tabbrowser-tab:not(:first-child) > .tab-stack {
+     border-inline-start-color: var(--toolbarbutton-icon-fill);
+   }
+ }
+@@ -1703,7 +1704,7 @@ tab-group > tab-split-view-wrapper {
+ 
+   border-radius: var(--tab-border-radius);
+   gap: var(--space-xsmall);
+-  grid-template-columns: 1fr;
++  grid-auto-flow: row;
+ 
+   /* Derive the margin from the snapped total inset and padding, so that the
+    * difference remains device pixel aligned. */
+@@ -1721,12 +1722,12 @@ tab-group > tab-split-view-wrapper {
+ /* Side by side, each tab only borders the tab strip on its own side. */
+ :root:not([sidebar-expand-on-hover]) #tabbrowser-tabs[orient="vertical"][expanded] tab-split-view-wrapper {
+   @container vertical-tabs-container (min-width: 211px) {
+-    .tabbrowser-tab:first-child {
++    .tabbrowser-tab:not(:last-child) {
+       margin-inline-end: 0;
+       padding-inline-end: 0;
+     }
+ 
+-    .tabbrowser-tab:last-child {
++    .tabbrowser-tab:not(:first-child) {
+       margin-inline-start: 0;
+       padding-inline-start: 0;
+     }
+@@ -1734,23 +1735,23 @@ tab-group > tab-split-view-wrapper {
+ }
+ 
+ #tabbrowser-tabs[orient="vertical"][expanded] tab-split-view-wrapper {
+-  grid-template-columns: 1fr 1fr;
++  grid-auto-flow: column;
+ 
+   @container vertical-tabs-container (max-width: 210px) {
+-    grid-template-columns: 1fr;
++    grid-auto-flow: row;
+ 
+     @media -moz-pref("browser.nova.enabled") {
+       border-radius: var(--border-radius-large);
+     }
+ 
+     &:not([hasactivetab]) .tabbrowser-tab {
+-      &:first-child > .tab-stack {
++      &:not(:last-child) > .tab-stack {
+         border-block-end: 1px solid var(--toolbarbutton-icon-fill);
+         border-inline-end: transparent;
+       }
+     }
+ 
+-    .tabbrowser-tab:last-child > .tab-stack {
++    .tabbrowser-tab:not(:first-child) > .tab-stack {
+       border-inline-start: none !important;
+     }
+   }
+@@ -1758,18 +1759,18 @@ tab-group > tab-split-view-wrapper {
+ 
+ /* When expand-on-hover is enabled, always stack split-view tabs in a single column */
+ :root[sidebar-expand-on-hover] #tabbrowser-tabs[orient="vertical"][expanded] tab-split-view-wrapper {
+-  grid-template-columns: 1fr;
++  grid-auto-flow: row;
+ 
+   @media -moz-pref("browser.nova.enabled") {
+     border-radius: var(--border-radius-large);
+   }
+ 
+-  &:not([hasactivetab]) .tabbrowser-tab:first-child > .tab-stack {
++  &:not([hasactivetab]) .tabbrowser-tab:not(:last-child) > .tab-stack {
+     border-block-end: 1px solid var(--toolbarbutton-icon-fill);
+     border-inline-end: none;
+   }
+ 
+-  .tabbrowser-tab:last-child > .tab-stack {
++  .tabbrowser-tab:not(:first-child) > .tab-stack {
+     border-inline-start: none !important;
+   }
+ }
+@@ -1787,12 +1788,12 @@ tab-group > tab-split-view-wrapper {
+     margin-block-start: var(--space-xsmall);
+   }
+ 
+-  &:not([hasactivetab]) .tabbrowser-tab:first-child > .tab-stack {
++  &:not([hasactivetab]) .tabbrowser-tab:not(:last-child) > .tab-stack {
+     border-block-end: 1px solid var(--toolbarbutton-icon-fill);
+     border-inline-end: transparent;
+   }
+ 
+-  .tabbrowser-tab:last-child > .tab-stack {
++  .tabbrowser-tab:not(:first-child) > .tab-stack {
+     border-inline-start-width: 0;
+   }
+ 

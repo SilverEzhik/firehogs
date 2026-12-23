@@ -1,0 +1,22 @@
+diff --git a/dom/ipc/PContent.ipdl b/dom/ipc/PContent.ipdl
+index 3843ba4176a17d09234ea4d7efa6559a1124c03d..70674c7cf1ec4e4f1033b9f652af4a82a72adf75 100644
+--- a/dom/ipc/PContent.ipdl
++++ b/dom/ipc/PContent.ipdl
+@@ -464,10 +464,17 @@ union BlobURLDataRequestResult
+   nsresult;
+ };
+ 
++struct TextRecognitionWord {
++    uint32_t start;
++    uint32_t length;
++    ImagePoint[] points;
++};
++
+ struct TextRecognitionQuad {
+     float confidence;
+     nsString string;
+     ImagePoint[] points;
++    TextRecognitionWord[] words;
+ };
+ 
+ struct TextRecognitionResult {

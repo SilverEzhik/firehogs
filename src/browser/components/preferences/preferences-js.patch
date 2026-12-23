@@ -1,0 +1,14 @@
+diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
+index df1663c5a74c8486b3342a53a58bf62dc9e3963c..513231150f71b6dfdebb1c4feb964cbbd9bbba9d 100644
+--- a/browser/components/preferences/preferences.js
++++ b/browser/components/preferences/preferences.js
+@@ -575,6 +575,9 @@ function register_module(categoryName, categoryObject) {
+ document.addEventListener("DOMContentLoaded", init_all, { once: true });
+ 
+ function init_all() {
++  ChromeUtils.importESModule(
++    "resource:///modules/hedgehog/Settings.sys.mjs"
++  ).ForkSettings.register(window);
+   Preferences.forceEnableInstantApply();
+ 
+   // Asks Preferences to queue an update of the attribute values of

@@ -1,0 +1,17 @@
+diff --git a/dom/webidl/HTMLImageElement.webidl b/dom/webidl/HTMLImageElement.webidl
+index e7cd22b051b6031a6e500dc3302724b90816ea04..2bcda98224cac0d2a02ec5eb88424f2def15a627 100644
+--- a/dom/webidl/HTMLImageElement.webidl
++++ b/dom/webidl/HTMLImageElement.webidl
+@@ -51,6 +51,12 @@ interface HTMLImageElement : HTMLElement {
+            Promise<undefined> decode();
+            [NewObject, ChromeOnly]
+            Promise<sequence<ImageText>> recognizeCurrentImageText();
++           // Firehogs: hosts the selectable text laid over recognized images.
++           [ChromeOnly]
++           ShadowRoot? attachUAShadowRoot();
++           // Unclipped image bounds in CSS pixels relative to the content box.
++           [NewObject, ChromeOnly]
++           DOMRect getPaintedRect();
+ };
+ 
+ // http://www.whatwg.org/specs/web-apps/current-work/#other-elements,-attributes-and-apis

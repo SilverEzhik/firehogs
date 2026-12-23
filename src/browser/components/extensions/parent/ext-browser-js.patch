@@ -1,0 +1,161 @@
+diff --git a/browser/components/extensions/parent/ext-browser.js b/browser/components/extensions/parent/ext-browser.js
+index 6dec79782f28d055afed35514819ca02b0a51ce5..3e2a95454d7e86264278b82dd54ccafff11be346 100644
+--- a/browser/components/extensions/parent/ext-browser.js
++++ b/browser/components/extensions/parent/ext-browser.js
+@@ -11,6 +11,7 @@
+ ChromeUtils.defineESModuleGetters(this, {
+   AboutReaderParent: "resource:///actors/AboutReaderParent.sys.mjs",
+   BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
++  ExtensionTabs: "resource:///modules/hedgehog/ExtensionTabs.sys.mjs",
+   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+   Tabbrowser: "moz-src:///browser/components/tabbrowser/Tabbrowser.sys.mjs",
+ });
+@@ -330,6 +331,9 @@ class TabTracker extends TabTrackerBase {
+ 
+     this._tabs = new WeakMap();
+     this._tabIds = new Map();
++    // Firehogs shared tabs: shared tab id -> tab ID, and tab ID -> shared key.
++    this._sharedIds = new Map();
++    this._sharedKeys = new Map();
+     this._nextId = 1;
+     this._deferredTabOpenEvents = new WeakMap();
+ 
+@@ -355,6 +359,7 @@ class TabTracker extends TabTrackerBase {
+     windowTracker.addCloseListener(this._handleWindowClose);
+ 
+     AboutReaderParent.addMessageListener("Reader:UpdateReaderButton", this);
++    Services.obs.addObserver(this, "hedgehog-tab-owner-changed");
+ 
+     /* eslint-disable mozilla/balanced-listeners */
+     this.on("tab-detached", this._handleTabDestroyed);
+@@ -363,15 +368,18 @@ class TabTracker extends TabTrackerBase {
+   }
+ 
+   getId(nativeTab) {
+-    let id = this._tabs.get(nativeTab);
+-    if (id) {
+-      return id;
++    // A Firehogs shared tab has one ID for its copies in every window.
++    let key = ExtensionTabs.key(nativeTab);
++    let id = (key && this._sharedIds.get(key.id)) || this._tabs.get(nativeTab);
++    if (!id) {
++      this.init();
++      id = this._nextId++;
++      this.setId(nativeTab, id);
++    }
++    if (key && !this._sharedIds.has(key.id)) {
++      this._sharedIds.set(key.id, id);
++      this._sharedKeys.set(id, key);
+     }
+-
+-    this.init();
+-
+-    id = this._nextId++;
+-    this.setId(nativeTab, id);
+     return id;
+   }
+ 
+@@ -419,6 +427,10 @@ class TabTracker extends TabTrackerBase {
+     this.adoptedTabs.add(adoptedTab);
+     let tabId = this.getId(adoptedTab);
+     this.setId(adoptingTab, tabId);
++    this.#emitAdoption(adoptingTab, adoptedTab, tabId);
++  }
++
++  #emitAdoption(adoptingTab, adoptedTab, tabId, detachedTab = adoptedTab) {
+     this.emit("tab-adopted", adoptingTab, adoptedTab);
+     if (this.has("tab-detached")) {
+       let nativeTab = adoptedTab;
+@@ -426,7 +438,7 @@ class TabTracker extends TabTrackerBase {
+       let oldWindowId = windowTracker.getId(nativeTab.documentGlobal);
+       let oldPosition = nativeTab.index;
+       this.emit("tab-detached", {
+-        nativeTab,
++        nativeTab: detachedTab,
+         adoptedBy,
+         tabId,
+         oldWindowId,
+@@ -446,7 +458,22 @@ class TabTracker extends TabTrackerBase {
+     }
+   }
+ 
+-  _handleTabDestroyed(event, { nativeTab }) {
++  observe(subject) {
++    const { tab, previous } = subject.wrappedJSObject;
++    // A shared tab's previous owner becomes a hidden mirror. Extensions need
++    // its old window and position, but can only access the new owner.
++    this.#emitAdoption(tab, previous, this.getId(tab), tab);
++    if (tab.selected) {
++      this.emitActivated(tab);
++    }
++  }
++
++  _handleTabDestroyed(event, { nativeTab, tabId }) {
++    let key = this._sharedKeys.get(tabId);
++    if (event == "tab-removed" && key) {
++      this._sharedKeys.delete(tabId);
++      this._sharedIds.delete(key.id);
++    }
+     let id = this._tabs.get(nativeTab);
+     if (id) {
+       this._tabs.delete(nativeTab);
+@@ -469,7 +496,8 @@ class TabTracker extends TabTrackerBase {
+    *        A XUL <tab> element.
+    */
+   getTab(tabId, default_ = undefined) {
+-    let nativeTab = this._tabIds.get(tabId);
++    let key = this._sharedKeys.get(tabId);
++    let nativeTab = key ? ExtensionTabs.owner(key) : this._tabIds.get(tabId);
+     if (nativeTab) {
+       return nativeTab;
+     }
+@@ -677,6 +705,9 @@ class TabTracker extends TabTrackerBase {
+    * @private
+    */
+   emitActivated(nativeTab, previousTab = undefined) {
++    if (!ExtensionTabs.visible(nativeTab)) {
++      return;
++    }
+     let previousTabIsPrivate, previousTabId;
+     if (previousTab && !previousTab.closing) {
+       previousTabId = this.getId(previousTab);
+@@ -717,6 +748,9 @@ class TabTracker extends TabTrackerBase {
+    * @private
+    */
+   emitCreated(nativeTab, currentTabSize) {
++    if (!ExtensionTabs.visible(nativeTab)) {
++      return;
++    }
+     this.emit("tab-created", {
+       nativeTab,
+       currentTabSize,
+@@ -734,6 +768,9 @@ class TabTracker extends TabTrackerBase {
+    * @private
+    */
+   emitRemoved(nativeTab, isWindowClosing) {
++    if (!ExtensionTabs.visible(nativeTab)) {
++      return;
++    }
+     let windowId = windowTracker.getId(nativeTab.documentGlobal);
+     let tabId = this.getId(nativeTab);
+ 
+@@ -809,7 +846,7 @@ class Tab extends TabBase {
+   }
+ 
+   get discarded() {
+-    return !this.nativeTab.linkedPanel;
++    return ExtensionTabs.discarded(this.nativeTab);
+   }
+ 
+   get frameLoader() {
+@@ -1297,6 +1334,10 @@ class TabManager extends TabManagerBase {
+   }
+ 
+   canAccessTab(nativeTab) {
++    // Extensions see a Firehogs shared tab only where its page is.
++    if (!ExtensionTabs.visible(nativeTab)) {
++      return false;
++    }
+     // Check private browsing access at browser window level.
+     if (!this.extension.canAccessWindow(nativeTab.documentGlobal)) {
+       return false;

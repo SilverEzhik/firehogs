@@ -1,0 +1,15 @@
+diff --git a/hedgehog/userscripts/firemonkey/_locales/en/messages.json b/hedgehog/userscripts/firemonkey/_locales/en/messages.json
+--- a/hedgehog/userscripts/firemonkey/_locales/en/messages.json
++++ b/hedgehog/userscripts/firemonkey/_locales/en/messages.json
+@@ -9,6 +9,11 @@
+   "edit": { "message": "Edit" },
+   "frames": { "message": "Frames" },
+ 
++  "scriptsFolder": { "message": "Scripts Folder" },
++  "scriptsFolderDescription": { "message": "Scripts and styles in this folder load automatically and update when you save them. Edit them in any app; here you turn them on or off." },
++  "chooseFolder": { "message": "Choose…" },
++  "showInFinder": { "message": "Show in Finder" },
++
+   "autoUpdateInterval": { "message": "Auto-Update Interval" },
+   "autoUpdateIntervalDescription": { "message": "Number of days between Updates (0 = no update)" },
+ 

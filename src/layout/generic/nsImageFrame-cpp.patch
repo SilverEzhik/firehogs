@@ -1,0 +1,33 @@
+diff --git a/layout/generic/nsImageFrame.cpp b/layout/generic/nsImageFrame.cpp
+index 5d3b9077d88634653ef467170bd500d9e1151c66..0265c831ce5f24f19e231101eade985c48d869de 100644
+--- a/layout/generic/nsImageFrame.cpp
++++ b/layout/generic/nsImageFrame.cpp
+@@ -21,9 +21,11 @@
+ #include "mozilla/PresShellInlines.h"
+ #include "mozilla/ReflowInput.h"
+ #include "mozilla/SVGImageContext.h"
++#include "mozilla/ServoStyleConstsInlines.h"
+ #include "mozilla/StaticPrefs_browser.h"
+ #include "mozilla/StaticPrefs_image.h"
+ #include "mozilla/StaticPrefs_layout.h"
++#include "mozilla/dom/DOMRect.h"
+ #include "mozilla/dom/Document.h"
+ #include "mozilla/dom/FetchPriority.h"
+ #include "mozilla/dom/GeneratedImageContent.h"
+@@ -1480,6 +1482,16 @@ nsRect nsImageFrame::GetDestRect(const nsRect& aFrameContentBox,
+                                               aAnchorPoint);
+ }
+ 
++already_AddRefed<DOMRect> HTMLImageElement::GetPaintedRect() {
++  RefPtr<DOMRect> rect = new DOMRect(ToSupports(OwnerDoc()));
++  if (nsImageFrame* frame = do_QueryFrame(GetPrimaryFrame(FlushType::Layout))) {
++    const nsRect content = frame->GetContentRectRelativeToSelf();
++    const nsRect dest = frame->GetDestRect(content) - content.TopLeft();
++    rect->SetLayoutRect(frame->Style()->EffectiveZoom().Unzoom(dest));
++  }
++  return rect.forget();
++}
++
+ void nsImageFrame::EnsureIntrinsicSizeAndRatio(bool aConsiderIntrinsicsDirty) {
+   const auto containAxes = GetContainSizeAxes();
+   if (containAxes.IsBoth()) {

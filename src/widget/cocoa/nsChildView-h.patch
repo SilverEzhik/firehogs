@@ -1,0 +1,12 @@
+diff --git a/widget/cocoa/nsChildView.h b/widget/cocoa/nsChildView.h
+index f594bedd8e01762a3b5f8743250e37ec877c5b83..8559df240433efbd049dfe292281a2f65e2f7a1a 100644
+--- a/widget/cocoa/nsChildView.h
++++ b/widget/cocoa/nsChildView.h
+@@ -192,6 +192,7 @@ class WidgetRenderingContext;
+ 
+   // Last pressure stage by trackpad's force click
+   NSInteger mLastPressureStage;
++  BOOL mSuppressForceClick;
+ }
+ 
+ // class initialization

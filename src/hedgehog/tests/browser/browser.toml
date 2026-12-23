@@ -1,0 +1,47 @@
+[DEFAULT]
+# Other tests keep Firefox defaults; browser_initial_setup.js runs the setup.
+prefs = ["browser.hedgehog.initialSetup.done=true"]
+support-files = ["page.html", "feed.xml", "head.js", "colored.sjs", "notification-worker.js", "live-text.html", "live-text.png", "live-text-link.png", "slow-feed.sjs"]
+
+["browser_close_other_windows.js"]
+
+
+["browser_native_ui.js"]
+
+["browser_settings.js"]
+
+["browser_snapshots.js"]
+
+["browser_shared_tabs.js"]
+
+["browser_shared_modal_close.js"]
+
+["browser_shared_lazy.js"]
+
+["browser_parent_and_pinned.js"]
+
+["browser_mini_window.js"]
+
+["browser_mini_fullscreen.js"]
+run-if = ["os == 'mac'"]
+skip-if = ["headless"]
+
+["browser_pinned_peek.js"]
+
+["browser_notification_actions.js"]
+
+["browser_miller_columns.js"]
+
+["browser_split_tabs.js"]
+
+["browser_userscripts.js"]
+
+["browser_force_click.js"]
+
+["browser_live_text.js"]
+
+["browser_initial_setup.js"]
+
+["browser_extension_tabs.js"]
+
+["browser_download_shelf.js"]

@@ -1,0 +1,13 @@
+diff --git a/dom/clients/manager/ClientOpenWindowUtils.cpp b/dom/clients/manager/ClientOpenWindowUtils.cpp
+index faaec6cb12568094023082e6320d7ce49a0c36e9..3c3b3404854178f7db3960c98e9ac6b7608e84fd 100644
+--- a/dom/clients/manager/ClientOpenWindowUtils.cpp
++++ b/dom/clients/manager/ClientOpenWindowUtils.cpp
+@@ -318,7 +318,7 @@ bool OpenWindow(const ClientOpenWindowArgsParsed& aArgsValidated,
+     return false;
+   }
+   nsresult rv = bwin->CreateContentWindow(
+-      nullptr, aOpenInfo, nsIBrowserDOMWindow::OPEN_DEFAULTWINDOW,
++      aArgsValidated.uri, aOpenInfo, nsIBrowserDOMWindow::OPEN_DEFAULTWINDOW,
+       nsIBrowserDOMWindow::OPEN_NEW, aArgsValidated.principal,
+       aArgsValidated.policyContainer, aBC);
+   if (NS_WARN_IF(NS_FAILED(rv))) {

@@ -1,0 +1,23 @@
+diff --git a/dom/chrome-webidl/ImageText.webidl b/dom/chrome-webidl/ImageText.webidl
+index f2e4b9099cb606dfc68196f3d1028e55f0e92d87..c7dc7786c90c8b133c4bda8d5b6f2067284fe1d2 100644
+--- a/dom/chrome-webidl/ImageText.webidl
++++ b/dom/chrome-webidl/ImageText.webidl
+@@ -25,4 +25,18 @@ dictionary ImageText {
+    * of the source image.
+    */
+   required DOMQuad quad;
++
++  /**
++   * The words of `string`, each with its own quad.
++   */
++  sequence<ImageTextWord> words = [];
++};
++
++dictionary ImageTextWord {
++  /**
++   * The word's UTF-16 offset in the line's string.
++   */
++  required unsigned long start;
++  required unsigned long length;
++  required DOMQuad quad;
+ };

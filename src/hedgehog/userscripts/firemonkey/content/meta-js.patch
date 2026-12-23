@@ -1,0 +1,25 @@
+diff --git a/hedgehog/userscripts/firemonkey/content/meta.js b/hedgehog/userscripts/firemonkey/content/meta.js
+--- a/hedgehog/userscripts/firemonkey/content/meta.js
++++ b/hedgehog/userscripts/firemonkey/content/meta.js
+@@ -119,6 +119,12 @@
+           // test for valid URL & save as metaURL
+           URL.parse(value) &&
+             (/\.meta\.(js|css)$/i.test(value) ? data.metaURL = value : data.updateURL = value);
++          return;
++
++        // uploadURL is a user preference set via the options-page User Metadata field
++        // (Meta.getUserMeta, already URL-validated) — never honor it from the script's
++        // own header, or a malicious/updated script could silently redirect uploadScript().
++        case 'uploadURL':
+           return;
+ 
+         case 'matchAboutBlank':
+@@ -230,7 +236,7 @@
+     // if not requested from options.js
+     const id = `_${data.name}`;
+     if (pref[id]) {
+-      ['enabled', 'autoUpdate', 'userMeta', 'storage'].forEach(i => data[i] = pref[id][i]);
++      ['enabled', 'autoUpdate', 'userMeta', 'storage', 'file'].forEach(i => data[i] = pref[id][i]);
+       !data.updateURL && (data.updateURL = pref[id].updateURL);
+ 
+       // --- userVar, get user value

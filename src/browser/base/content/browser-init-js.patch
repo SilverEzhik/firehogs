@@ -1,0 +1,45 @@
+diff --git a/browser/base/content/browser-init.js b/browser/base/content/browser-init.js
+index 427ce1700f3b2f96cf32e23e392b3f5a118e69ac..c4d07fbe6207ae997e209cd4fda1a0c2115a1250 100644
+--- a/browser/base/content/browser-init.js
++++ b/browser/base/content/browser-init.js
+@@ -90,6 +90,9 @@ var gBrowserInit = {
+ 
+       // Clear the reference of the tab being adopted from the arguments.
+       window.arguments[0] = null;
++      this._tabToAdopt = ChromeUtils.importESModule(
++        "resource:///modules/hedgehog/SharedTabs.sys.mjs"
++      ).SharedTabs.tabToAdopt(window, this._tabToAdopt);
+     } else {
+       // There was no tab to adopt in the arguments, set _tabToAdopt to null
+       // to avoid checking it again.
+@@ -187,6 +190,11 @@ var gBrowserInit = {
+       if (extraOptions.hasKey("aswebauth")) {
+         document.documentElement.setAttribute("aswebauth", true);
+       }
++      if (extraOptions.hasKey("hedgehogMini")) {
++        ChromeUtils.importESModule(
++          "resource:///modules/hedgehog/MiniWindows.sys.mjs"
++        ).MiniWindows.prepare(window, extraOptions);
++      }
+     }
+ 
+     let tabToAdopt = this.getTabToAdopt();
+@@ -290,6 +298,9 @@ var gBrowserInit = {
+   },
+ 
+   onLoad() {
++    window.Hedgehog = ChromeUtils.importESModule(
++      "resource:///modules/hedgehog/WindowController.sys.mjs"
++    ).attachWindow(window);
+     gBrowser.addEventListener("DOMUpdateBlockedPopups", e =>
+       PopupAndRedirectBlockerObserver.handleEvent(e)
+     );
+@@ -1016,6 +1027,8 @@ var gBrowserInit = {
+       }
+ 
+       let defaultArgs = BrowserHandler.defaultArgs;
++      gBrowserInit.hedgehogDefaultStartup =
++        window.arguments.length === 1 && uri == defaultArgs;
+ 
+       // If the given URI is different from the homepage, we want to load it.
+       if (uri != defaultArgs) {

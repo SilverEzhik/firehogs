@@ -1,0 +1,12 @@
+diff --git a/tools/lint/eslint/eslint-plugin-mozilla/lib/services.json b/tools/lint/eslint/eslint-plugin-mozilla/lib/services.json
+index 5ce7669c5440fb99b709695a703bbd89b4dc469a..060f78ac4b8d494e96d33ec2523072ffd67d9e24 100644
+--- a/tools/lint/eslint/eslint-plugin-mozilla/lib/services.json
++++ b/tools/lint/eslint/eslint-plugin-mozilla/lib/services.json
+@@ -25,6 +25,7 @@
+   "nsIEventListenerService": "els",
+   "nsIFOG": "fog",
+   "nsIFocusManager": "focus",
++  "nsIHedgehogNative": "hedgehogNative",
+   "nsIIOService": "io",
+   "nsILoadContextInfoFactory": "loadContextInfo",
+   "nsILocalStorageManager": "domStorageManager",

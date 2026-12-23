@@ -1,0 +1,88 @@
+diff --git a/widget/cocoa/TextRecognition.mm b/widget/cocoa/TextRecognition.mm
+index 2c30e73d594fa6c333617c7841aa314526f6b321..92d5984655e6cc3961ff627835234a39da043075 100644
+--- a/widget/cocoa/TextRecognition.mm
++++ b/widget/cocoa/TextRecognition.mm
+@@ -78,18 +78,46 @@
+                       return {static_cast<float>(aPoint.x),
+                               static_cast<float>(aPoint.y)};
+                     };
+-                    *quad.points().AppendElement() =
+-                        ToImagePoint(obj.bottomLeft);
+-                    *quad.points().AppendElement() = ToImagePoint(obj.topLeft);
+-                    *quad.points().AppendElement() = ToImagePoint(obj.topRight);
+-                    *quad.points().AppendElement() =
+-                        ToImagePoint(obj.bottomRight);
++                    auto AppendCorners = [&](nsTArray<ImagePoint>& aPoints,
++                                             VNRectangleObservation* aBox) {
++                      *aPoints.AppendElement() = ToImagePoint(aBox.bottomLeft);
++                      *aPoints.AppendElement() = ToImagePoint(aBox.topLeft);
++                      *aPoints.AppendElement() = ToImagePoint(aBox.topRight);
++                      *aPoints.AppendElement() = ToImagePoint(aBox.bottomRight);
++                    };
++                    AppendCorners(quad.points(), obj);
++                    NSString* string = recognizedText.string;
++                    [string
++                        enumerateSubstringsInRange:NSMakeRange(0, string.length)
++                                           options:NSStringEnumerationByWords |
++                                                   NSStringEnumerationSubstringNotRequired
++                                        usingBlock:^(NSString*, NSRange aRange,
++                                                     NSRange, BOOL*) {
++                                          VNRectangleObservation* box =
++                                              [recognizedText
++                                                  boundingBoxForRange:aRange
++                                                                error:nil];
++                                          if (!box) {
++                                            return;
++                                          }
++                                          auto& word =
++                                              *quad.words().AppendElement();
++                                          word.start() = aRange.location;
++                                          word.length() = aRange.length;
++                                          AppendCorners(word.points(), box);
++                                        }];
+                   }];
+                 }];
+ 
+             textRecognitionRequest.recognitionLevel =
+                 VNRequestTextRecognitionLevelAccurate;
+-            textRecognitionRequest.recognitionLanguages = recognitionLanguages;
++            // As in Safari, recognize any script, not only the page's and
++            // Firefox's UI languages.
++            textRecognitionRequest.recognitionLanguages =
++                NSLocale.preferredLanguages;
++            if (@available(macOS 13.0, *)) {
++              textRecognitionRequest.automaticallyDetectsLanguage = true;
++            }
+             textRecognitionRequest.usesLanguageCorrection = true;
+ 
+             // Send out the request. This blocks execution of this thread with
+@@ -100,13 +128,25 @@
+                                                         options:@{}]
+                     autorelease];
+ 
+-            [requestHandler performRequests:@[ textRecognitionRequest ]
+-                                      error:&error];
+-            if (error != nil) {
++            BOOL performed =
++                [requestHandler performRequests:@[ textRecognitionRequest ]
++                                          error:&error];
++            if (!performed) {
++              // The accurate model needs the Neural Engine, which virtual
++              // machines lack. Vision then fails without an error object.
++              error = nil;
++              pResult->quads().Clear();
++              textRecognitionRequest.recognitionLevel =
++                  VNRequestTextRecognitionLevelFast;
++              performed =
++                  [requestHandler performRequests:@[ textRecognitionRequest ]
++                                            error:&error];
++            }
++            if (!performed) {
+               promise->Reject(
+                   nsPrintfCString(
+                       "Failed to perform text recognition request (%ld)\n",
+-                      error.code),
++                      error ? error.code : -1L),
+                   __func__);
+             } else {
+               promise->Resolve(std::move(result), __func__);

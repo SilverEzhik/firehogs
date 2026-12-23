@@ -1,0 +1,33 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+#include "nsISupports.idl"
+interface mozIDOMWindowProxy;
+
+[scriptable, uuid(b7f38f03-407b-45c4-a585-1260745f3c68)]
+interface nsIHedgehogNative : nsISupports {
+  // DOM `code` values with Carbon modifier bits; zero modifiers disables a key.
+  void configureShortcuts(in AString focusCode, in unsigned long focusModifiers,
+                          in AString copyCode, in unsigned long copyModifiers);
+  void attachWindow(in mozIDOMWindowProxy mini, in mozIDOMWindowProxy caller);
+  void attachExternalWindow(in mozIDOMWindowProxy mini);
+  // For a link from another app: the mini on the window it came from, and
+  // keeping that window to attach a new mini to.
+  mozIDOMWindowProxy linkMini();
+  void bindLinkCaller(in mozIDOMWindowProxy mini);
+  void detachWindow(in mozIDOMWindowProxy mini);
+  // Takes a mini off its caller while a page in it is full screen, keeping
+  // the caller for attaching it again. Returns whether it was attached.
+  boolean suspendMini(in mozIDOMWindowProxy mini);
+  // Shapes a mini's native window before it is first shown.
+  void prepareMini(in mozIDOMWindowProxy mini, in boolean external);
+  void revealMini(in mozIDOMWindowProxy mini);
+  // Whether a force click looks things up, per the trackpad setting.
+  readonly attribute boolean forceClickLooksUp;
+  // Finds links, email addresses, phone numbers and street addresses in
+  // `text`. Returns JSON: [{start, length, url}], offsets in UTF-16 units.
+  AString detectData(in AString text);
+  // Notifies "hedgehog-userscripts-changed" when anything in `path` changes.
+  // Watches one folder at a time; an empty path stops watching.
+  void watchFolder(in AString path);
+};

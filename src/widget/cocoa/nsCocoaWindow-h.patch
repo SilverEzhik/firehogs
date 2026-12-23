@@ -1,0 +1,43 @@
+diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
+index 379161e8ee9d34c9bc45b52c5a971e29e8245849..b27d395787a8ad4e40ef0325413eb799c4322c73 100644
+--- a/widget/cocoa/nsCocoaWindow.h
++++ b/widget/cocoa/nsCocoaWindow.h
+@@ -136,6 +136,11 @@ class TextInputHandler;
+ // and -setStyleMask: go through it.
+ + (NSUInteger)_validateStyleMask:(NSUInteger)aStyleMask;
+ 
++// Whether a click on the window leaves its application inactive, as a
++// non-activating NSPanel's does. Present since at least macOS 10.15.
++@property(readonly) BOOL _preventsActivation;
++- (void)_setPreventsActivation:(BOOL)aPrevents;
++
+ @end
+ 
+ @interface PopupWindow : BaseWindow <NSPopoverDelegate> {
+@@ -474,6 +479,7 @@ class nsCocoaWindow final : public nsIWidget {
+   void SetColorScheme(const mozilla::Maybe<mozilla::ColorScheme>&) override;
+   bool GetSupportsNativeFullscreen();
+   void SetSupportsNativeFullscreen(bool aShow) override;
++  void SetFloatsOverFullscreenApplications(bool aFloats) override;
+   void SetPreventAppSwitching(bool aShouldPreventAppSwitching) override;
+   void SetWindowAnimationType(WindowAnimationType aType) override;
+   void SetHideTitlebarSeparator(bool) override;
+@@ -496,6 +502,10 @@ class nsCocoaWindow final : public nsIWidget {
+     return mPiPType == mozilla::widget::PiPType::MediaPiP;
+   }
+ 
++  bool FloatsOverFullscreenApplications() const {
++    return mFloatsOverFullscreenApplications;
++  }
++
+   NSWindow* GetCocoaWindow() { return [[mWindow retain] autorelease]; }
+ 
+   void SetMenuBar(RefPtr<nsMenuBarX>&& aMenuBar);
+@@ -702,6 +712,7 @@ class nsCocoaWindow final : public nsIWidget {
+   // show (e.g. a window created by detaching a tab from a fullscreen window).
+   bool mIsInitialFullscreenSuppressed = false;
+   bool mWasShown = false;
++  bool mFloatsOverFullscreenApplications = false;
+ 
+   int32_t mNumModalDescendants = 0;
+ 
