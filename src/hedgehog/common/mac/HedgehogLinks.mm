@@ -3,17 +3,23 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "HedgehogCallerWindow.h"
 #import <Carbon/Carbon.h>
+#include <cfloat>
 
 using namespace HedgehogExternalCaller;
 
 // The caller of the link Firefox is opening. Links that arrive while Firehogs
-// starts are opened once it has, and keep it until then.
+// starts are opened once it has, and keep it until then; async command-line
+// redirects read it shortly after openURLs: returns.
 static CallerInfo sCaller;
+static CFAbsoluteTime sCallerUntil;
 static CFAbsoluteTime sLinkTime;
+static NSWindow* sStandIn;
 // The window in use when Firehogs last went to the background.
 static NSInteger sInUse;
 
-CallerInfo HedgehogExternalCaller::LinkCaller() { return sCaller; }
+CallerInfo HedgehogExternalCaller::LinkCaller() {
+  return CFAbsoluteTimeGetCurrent() < sCallerUntil ? sCaller : CallerInfo{};
+}
 
 // The sender's window under the pointer, else its frontmost one. A sender
 // without windows, like `open` run in a terminal, stands for the topmost window
@@ -43,9 +49,12 @@ static CallerInfo Capture(pid_t sender) {
 void HedgehogLinkReceived(NSAppleEventDescriptor* event) {
   sLinkTime = CFAbsoluteTimeGetCurrent();
   sCaller = Capture([event attributeDescriptorForKeyword:keySenderPIDAttr].int32Value);
+  sCallerUntil = DBL_MAX;
 }
 
-void HedgehogLinksOpened() { sCaller = {}; }
+void HedgehogLinksOpened() {
+  sCallerUntil = CFAbsoluteTimeGetCurrent() + 0.5;
+}
 
 @interface NSWindow (HedgehogStandInPrivate)
 + (NSWindowStyleMask)_validateStyleMask:(NSWindowStyleMask)mask;
@@ -88,16 +97,10 @@ static bool IsFrontmostApp() {
 static void ParkStandIn(NSWindow* standIn, bool whileActive) {
   [standIn orderFront:nil];
   [standIn makeMainWindow];
-  // A mini in use here as a panel stays key. One on another Space must not,
-  // or a link's activation would switch back to it.
-  NSWindow* key = NSApp.keyWindow;
-  bool panelHere = key && key != standIn &&
-                   (key.styleMask & NSWindowStyleMaskNonactivatingPanel) &&
-                   key.visible && key.onActiveSpace;
   // Keying the stand-in once inactive would activate Firehogs again.
   if (whileActive) {
-    if (!panelHere) [standIn makeKeyWindow];
-  } else if (key && key != standIn && !panelHere) {
+    [standIn makeKeyWindow];
+  } else if (NSWindow* key = NSApp.keyWindow; key && key != standIn) {
     [key resignKeyWindow];
   }
 }
@@ -127,6 +130,7 @@ void HedgehogLinksInit() {
   if ([standIn respondsToSelector:@selector(_setPreventsActivation:)])
     [standIn _setPreventsActivation:YES];
   [standIn orderBack:nil];
+  sStandIn = standIn;
   NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
   [center addObserverForName:NSApplicationWillResignActiveNotification
                       object:nil
@@ -195,13 +199,40 @@ void HedgehogLinksInit() {
 
 void HedgehogActivate(NSWindow* window) {
   if (!window.visible) [window orderFront:nil];
-  if (window.canBecomeMainWindow) [window makeMainWindow];
+  if (!(window.styleMask & NSWindowStyleMaskNonactivatingPanel) &&
+      window.canBecomeMainWindow) {
+    [window makeMainWindow];
+  }
   [window makeKeyAndOrderFront:nil];
+  if (!(window.styleMask & NSWindowStyleMaskNonactivatingPanel))
+    sInUse = window.windowNumber;
   if (NSApp.active) return;
-  sInUse = window.windowNumber;
+  if (window.styleMask & NSWindowStyleMaskNonactivatingPanel) {
+    [NSApp activateIgnoringOtherApps:YES];
+    return;
+  }
   // The app in front may refuse a plain activation request, but not one that
   // goes through Launch Services.
   [NSWorkspace.sharedWorkspace openApplicationAtURL:NSBundle.mainBundle.bundleURL
                                       configuration:NSWorkspaceOpenConfiguration.configuration
                                   completionHandler:nil];
+}
+
+void HedgehogYieldTo(pid_t caller) {
+  NSRunningApplication* app =
+      caller > 0
+          ? [NSRunningApplication runningApplicationWithProcessIdentifier:caller]
+          : nil;
+  if (!app || app.terminated) return;
+  if (sStandIn) ParkStandIn(sStandIn, NSApp.active || IsFrontmostApp());
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (app.terminated) return;
+    if (@available(macOS 14.0, *)) {
+      [NSApp yieldActivationToApplication:app];
+      [app activateFromApplication:NSRunningApplication.currentApplication
+                           options:0];
+    } else {
+      [app activateWithOptions:0];
+    }
+  });
 }

@@ -14,6 +14,8 @@ void HedgehogLinksOpened();
 // Brings Firehogs forward with `window` in front and its other windows where
 // they are.
 void HedgehogActivate(NSWindow* window);
+// Parks the activation stand-in and hands focus back to `caller`.
+void HedgehogYieldTo(pid_t caller);
 
 namespace HedgehogExternalCaller {
 struct CallerInfo {

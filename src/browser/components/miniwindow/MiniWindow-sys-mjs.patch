@@ -1,5 +1,5 @@
 diff --git a/browser/components/miniwindow/MiniWindow.sys.mjs b/browser/components/miniwindow/MiniWindow.sys.mjs
-index 97601b5137e81f20286757aec8e0562f7c65d511..b2b6f1a7aeef8100d1c7305d0e0d6c8205a4e213 100644
+index 092452d80dc1fb0a6d56809a94d6fcf555c08a0d..894ce4e43f4af99e86bfed91839e4bf3bd7ac88c 100644
 --- a/browser/components/miniwindow/MiniWindow.sys.mjs
 +++ b/browser/components/miniwindow/MiniWindow.sys.mjs
 @@ -9,6 +9,7 @@ const lazy = {};
@@ -10,6 +10,15 @@ index 97601b5137e81f20286757aec8e0562f7c65d511..b2b6f1a7aeef8100d1c7305d0e0d6c82
    TabStateFlusher:
      "moz-src:///browser/components/sessionstore/TabStateFlusher.sys.mjs",
    MiniWindowUtils:
+@@ -56,7 +57,7 @@ export const MiniWindowState = {
+   CLOSED: "closed",
+ };
+ 
+-const WINDOW_EVENTS = ["unload", "activate"];
++const WINDOW_EVENTS = ["close", "unload", "activate"];
+ 
+ const TOOLBAR_HIDE_DELAY_FIRST_OPEN_MS = 2500;
+ 
 @@ -78,7 +79,7 @@ export class MiniWindow {
     *
     * @type {number}
@@ -85,7 +94,50 @@ index 97601b5137e81f20286757aec8e0562f7c65d511..b2b6f1a7aeef8100d1c7305d0e0d6c82
      let { signal } = this.#abortController;
      let toolbox = this.miniWin.gNavToolbox;
  
-@@ -932,7 +962,7 @@ export class MiniWindow {
+@@ -787,6 +817,21 @@ export class MiniWindow {
+    */
+   handleEvent(event) {
+     switch (event.type) {
++      case "close":
++        if (
++          !event.defaultPrevented &&
++          event.target === this.miniWin &&
++          this.originWin &&
++          this._state !== MiniWindowState.RESTORING &&
++          this._state !== MiniWindowState.CLOSING &&
++          this._state !== MiniWindowState.CLOSED
++        ) {
++          event.preventDefault();
++          this.close(this.#closeMethod ?? "close_button", {
++            skipPermitUnload: true,
++          });
++        }
++        break;
+       case "unload":
+         this.#onUnload();
+         break;
+@@ -899,7 +944,7 @@ export class MiniWindow {
+    *
+    * @param {string} [method] - how this was reached; see metrics.yaml.
+    */
+-  close(method = "close_button") {
++  close(method = "close_button", { skipPermitUnload = false } = {}) {
+     lazy.logConsole.debug("close", { state: this._state, method });
+     if (
+       this._state === MiniWindowState.CLOSED ||
+@@ -921,7 +966,10 @@ export class MiniWindow {
+       .then(() => {
+         let { tab: adopted, win } = this.#returnTabToOrigin(false);
+         if (adopted && win && !win.closed) {
+-          win.gBrowser.removeTab(adopted, { animate: false });
++          win.gBrowser.removeTab(adopted, {
++            animate: false,
++            skipPermitUnload,
++          });
+         }
+       })
+       .catch(e => lazy.logConsole.error("close: flush/adopt failed", e))
+@@ -934,7 +982,7 @@ export class MiniWindow {
     * @param {boolean} focus - whether to focus the tab in originWin.
     * @param {string} [method] - how this was reached; see metrics.yaml.
     */
@@ -94,14 +146,19 @@ index 97601b5137e81f20286757aec8e0562f7c65d511..b2b6f1a7aeef8100d1c7305d0e0d6c82
      lazy.logConsole.debug("returnToOriginWin", {
        state: this._state,
        focus,
-@@ -947,7 +977,41 @@ export class MiniWindow {
+@@ -949,7 +997,35 @@ export class MiniWindow {
      }
      this._state = MiniWindowState.RESTORING;
      this.#closeMethod ??= method;
 -    let { tab: adopted, win: targetWin } = this.#returnTabToOrigin(focus);
 +    let isPrivate = lazy.PrivateBrowsingUtils.isWindowPrivate(this.miniWin);
-+    let tabs = [...this.miniWin.gBrowser.tabs];
 +    let selected = this.tab;
++    if (
++      !this.miniWin?.closed &&
++      this.miniWin?.document.documentElement.hasAttribute("hedgehog-mini")
++    ) {
++      Services.hedgehogNative?.detachWindow(this.miniWin);
++    }
 +    let adopted, targetWin;
 +    if (
 +      focus &&
@@ -123,21 +180,10 @@ index 97601b5137e81f20286757aec8e0562f7c65d511..b2b6f1a7aeef8100d1c7305d0e0d6c82
 +    } else {
 +      ({ tab: adopted, win: targetWin } = this.#returnTabToOrigin(focus));
 +    }
-+    // A Firehogs mini's other tabs follow around it, in order.
-+    let selectedIndex = tabs.indexOf(selected);
-+    tabs.forEach((tab, i) => {
-+      if (adopted && tab != selected && !targetWin.closed) {
-+        targetWin.gBrowser.adoptTab(tab, {
-+          tabIndex:
-+            targetWin.gBrowser.tabs.indexOf(adopted) +
-+            Math.max(0, i - selectedIndex),
-+        });
-+      }
-+    });
      this.uninit();
      // Focus wherever the tab actually landed (originWin, or the fallback
      // window if originWin already closed).
-@@ -977,7 +1041,13 @@ export class MiniWindow {
+@@ -981,7 +1057,13 @@ export class MiniWindow {
      // origin is already gone; automatic teardown (origin close, quit) lets
      // the tab die with its window as usual.
      if (!target && selectTab) {

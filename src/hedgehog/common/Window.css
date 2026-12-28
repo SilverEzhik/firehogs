@@ -25,3 +25,21 @@
 :root:not([taskbartab]) #navigator-toolbox[tabs-hidden] > #nav-bar > .titlebar-spacer {
   display: none;
 }
+
+:root[mini-window][mini-window-toolbar-pinned] {
+  #navigator-toolbox {
+    transition: none;
+  }
+  #navigator-toolbox ~ #browser {
+    transform: none !important;
+    transition: none;
+  }
+  @media (-moz-platform: macos) {
+    &:not([inFullscreen]) #navigator-toolbox[tabs-hidden] > #nav-bar > .titlebar-buttonbox-container {
+      display: flex;
+    }
+    #mini-window-close-button {
+      display: none;
+    }
+  }
+}

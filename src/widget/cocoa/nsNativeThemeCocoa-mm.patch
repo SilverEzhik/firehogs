@@ -1,0 +1,24 @@
+diff --git a/widget/cocoa/nsNativeThemeCocoa.mm b/widget/cocoa/nsNativeThemeCocoa.mm
+index 85e466688461563ce8b2d4049f2b5fa06eb5f787..e55e0113059e45d92dafb9021554aae971f52d76 100644
+--- a/widget/cocoa/nsNativeThemeCocoa.mm
++++ b/widget/cocoa/nsNativeThemeCocoa.mm
+@@ -210,16 +210,16 @@ static NSSize WindowButtonsSize(nsIFrame* aFrame) {
+ 
+   NSRect buttonBox = NSZeroRect;
+   NSButton* closeButton = [window standardWindowButton:NSWindowCloseButton];
+-  if (closeButton) {
++  if (closeButton && !closeButton.isHidden) {
+     buttonBox = NSUnionRect(buttonBox, [closeButton frame]);
+   }
+   NSButton* minimizeButton =
+       [window standardWindowButton:NSWindowMiniaturizeButton];
+-  if (minimizeButton) {
++  if (minimizeButton && !minimizeButton.isHidden) {
+     buttonBox = NSUnionRect(buttonBox, [minimizeButton frame]);
+   }
+   NSButton* zoomButton = [window standardWindowButton:NSWindowZoomButton];
+-  if (zoomButton) {
++  if (zoomButton && !zoomButton.isHidden) {
+     buttonBox = NSUnionRect(buttonBox, [zoomButton frame]);
+   }
+   return buttonBox.size;

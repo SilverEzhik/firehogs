@@ -9,8 +9,8 @@ export class HedgehogColumnsParent extends JSWindowActorParent {
   receiveMessage() {
     const browser = this.browsingContext.top.embedderElement;
     const hedgehog = browser?.documentGlobal.Hedgehog;
-    const tab = browser?.documentGlobal.gBrowser.getTabForBrowser(browser);
-    if (hedgehog?.layout.activeTabs.has(tab)) {
+    const tab = browser?.documentGlobal?.gBrowser?.getTabForBrowser(browser);
+    if (hedgehog?.layout?.activeTabs.has(tab)) {
       hedgehog.columns.capture(tab);
     }
   }

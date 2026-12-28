@@ -4,11 +4,19 @@
 #include "HedgehogNativeMac.h"
 #include "HedgehogCallerWindow.h"
 #include "mozilla/ClearOnShutdown.h"
+#include "mozilla/PresShell.h"
 #include "mozilla/Services.h"
 #include "mozilla/dom/BrowsingContext.h"
+#include "nsIAppWindow.h"
+#include "nsIBaseWindow.h"
+#include "nsIFrame.h"
 #include "nsIObserverService.h"
 #include "nsIWidget.h"
+#include "nsIWidgetListener.h"
+#include "nsIWindowMediator.h"
+#include "nsIWindowMediatorListener.h"
 #include "nsPIDOMWindowInlines.h"
+#include "nsServiceManagerUtils.h"
 #include "nsString.h"
 #include "nsWeakReference.h"
 #include <algorithm>
@@ -44,6 +52,24 @@ NSWindow* NativeWindow(mozIDOMWindowProxy* window) {
   nsCOMPtr<nsIWidget> widget =
       WidgetUtils::DOMWindowToWidget(nsPIDOMWindowOuter::From(window));
   return widget ? (NSWindow*)widget->GetNativeData(NS_NATIVE_WINDOW) : nil;
+}
+
+bool IsFrontmost() {
+  return NSApp.active ||
+         NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier ==
+             getpid();
+}
+
+bool InWindowButton(NSWindow* window, NSPoint locationInWindow) {
+  for (NSWindowButton type : {NSWindowCloseButton, NSWindowMiniaturizeButton,
+                              NSWindowZoomButton}) {
+    NSButton* button = [window standardWindowButton:type];
+    if (button && !button.isHidden) {
+      NSPoint pt = [button convertPoint:locationInWindow fromView:nil];
+      if (NSPointInRect(pt, button.bounds)) return true;
+    }
+  }
+  return false;
 }
 
 // Whether Gecko lets a press at this point move the window, as on the empty
@@ -165,13 +191,6 @@ bool Animating(NSArray* windows) {
   return false;
 }
 
-// AppKit's own switch for a non-activating NSPanel: the window server then
-// leaves the app inactive when the window is clicked.
-void SetPreventsActivation(NSWindow* window, bool prevents) {
-  if ([window respondsToSelector:@selector(_setPreventsActivation:)])
-    [window _setPreventsActivation:prevents];
-}
-
 // Centered near the caller's top, filling it but for a margin unless the user
 // chose a size.
 NSRect ModalFrame(NSRect caller, std::optional<NSSize> chosen) {
@@ -233,10 +252,12 @@ void FolderChanged(ConstFSEventStreamRef, void*, size_t, void*,
 }
 }  // namespace
 
-class HedgehogNativeMac final : public nsIHedgehogNative {
+class HedgehogNativeMac final : public nsIHedgehogNative,
+                                public nsIWindowMediatorListener {
  public:
   NS_DECL_ISUPPORTS
   NS_DECL_NSIHEDGEHOGNATIVE
+  NS_DECL_NSIWINDOWMEDIATORLISTENER
 
  private:
   friend already_AddRefed<nsIHedgehogNative> CreateHedgehogNative();
@@ -248,9 +269,6 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
   uint32_t hotKeyCodes[2] = {0, 0};
   uint32_t hotKeyModifiers[2] = {0, 0};
   NSTimer* timer = nil;
-  // Gives an external mini the keyboard once its caller's app is in front.
-  NSTimer* revealTimer = nil;
-  NSWindow* revealing = nil;
   // A press on an external caller's window which may become a window drag:
   // the mini, where the press began, and the caller's frame then.
   struct CallerDrag {
@@ -276,6 +294,7 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
   id activationObserver = nil;
   // Installed with the first mini; removes each mini's entry as it closes.
   id closeObserver = nil;
+  bool listeningWindowMediator = false;
   NSWindow* dragWindow = nil;
   NSEvent* dragMouseDown = nil;
   NSTimer* springTimer = nil;
@@ -310,14 +329,6 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
   void RestoreNativeMovement(NSWindow* mini) {
     if (minis.count(mini) && !Attached(mini) && dragWindow != mini)
       mini.movable = YES;
-  }
-
-  // A closing mini, and the service, end it; the timer then holds nothing.
-  void StopReveal() {
-    [revealTimer invalidate];
-    [revealTimer release];
-    revealTimer = nil;
-    revealing = nil;
   }
 
   // AppKit moves a child window with its parent, so a Firehogs caller's frame
@@ -360,8 +371,8 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
     StopFollowingIfEmpty();
   }
 
-  void DetachNative(NSWindow* mini) {
-    SetAttachedControls(mini, false);
+  void DetachNative(NSWindow* mini, bool restoreControls = true) {
+    if (restoreControls) SetAttachedControls(mini, false);
     [mini.parentWindow removeChildWindow:mini];
     if (MiniState* state = Attached(mini)) {
       if (state->attachment == MiniState::Attachment::ExternalCaller)
@@ -526,7 +537,9 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
       return event;
     }
     NSWindow* mini = event.window;
-    if (event.type != NSEventTypeLeftMouseDown || !Attached(mini)) return event;
+    if (event.type != NSEventTypeLeftMouseDown || !Attached(mini) ||
+        InWindowButton(mini, event.locationInWindow))
+      return event;
     WindowDelegate* delegate = (WindowDelegate*)mini.delegate;
     if (![delegate isKindOfClass:[WindowDelegate class]] ||
         !InDraggableRegion(delegate.geckoWidget, event.locationInWindow))
@@ -542,6 +555,13 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
     registered.browsingContext =
         nsPIDOMWindowOuter::From(window)->GetBrowsingContext();
     if (closeObserver) return registered;
+    if (!listeningWindowMediator) {
+      if (nsCOMPtr<nsIWindowMediator> wm =
+              do_GetService(NS_WINDOWMEDIATOR_CONTRACTID)) {
+        wm->AddListener(this);
+        listeningWindowMediator = true;
+      }
+    }
     HedgehogNativeMac* owner = this;
     closeObserver = [NSNotificationCenter.defaultCenter
         addObserverForName:NSWindowWillCloseNotification
@@ -556,7 +576,6 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
                       [child performClose:nil];
                     }
                   }
-                  if (owner->revealing == window) owner->StopReveal();
                   if (owner->dragWindow == window) owner->StopSpring();
                   owner->minis.erase(window);
                   owner->StopFollowingIfEmpty();
@@ -566,8 +585,25 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
 
   static void SetAttachedControls(NSWindow* mini, bool attached) {
     if (attached) LockNativeMovement(mini);
-    [mini standardWindowButton:NSWindowMiniaturizeButton].hidden = attached;
-    [mini standardWindowButton:NSWindowZoomButton].hidden = attached;
+    NSButton* min = [mini standardWindowButton:NSWindowMiniaturizeButton];
+    NSButton* zoom = [mini standardWindowButton:NSWindowZoomButton];
+    bool changed = min.hidden != attached || zoom.hidden != attached;
+    min.hidden = attached;
+    zoom.hidden = attached;
+    WindowDelegate* delegate = (WindowDelegate*)mini.delegate;
+    if (changed && [delegate isKindOfClass:[WindowDelegate class]] &&
+        delegate.geckoWidget) {
+      if (nsIWidgetListener* listener =
+              delegate.geckoWidget->GetWidgetListener()) {
+        if (RefPtr<mozilla::PresShell> ps = listener->GetPresShell()) {
+          if (nsIFrame* root = ps->GetRootFrame()) {
+            ps->FrameNeedsReflow(
+                root, mozilla::IntrinsicDirty::FrameAncestorsAndDescendants,
+                NS_FRAME_IS_DIRTY);
+          }
+        }
+      }
+    }
   }
 
   // AppKit carries a Firehogs caller's minis along; only another app's window
@@ -670,7 +706,8 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
         if (pressed == state.callerWindow) {
           callerDrag = CallerDrag{mini, mouse, state.callerFrame};
           mini.level = NSFloatingWindowLevel;
-        } else if (mini.level != NSNormalWindowLevel) {
+        } else if (pressed != kCGNullWindowID &&
+                   mini.level != NSNormalWindowLevel) {
           mini.level = NSNormalWindowLevel;
           [mini orderWindow:NSWindowAbove relativeTo:state.callerWindow];
         }
@@ -764,17 +801,19 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
                                        NSWindowCollectionBehaviorAuxiliary)) |
           NSWindowCollectionBehaviorCanJoinAllApplications;
     }
-    // Used like a panel, as Spotlight is: a click types into it while its
-    // caller's app stays active.
     mini.styleMask |= NSWindowStyleMaskNonactivatingPanel;
-    SetPreventsActivation(mini, true);
   }
 
   void RestoreExternalPresentation(NSWindow* mini, const MiniState& state) {
-    mini.styleMask &= ~NSWindowStyleMaskNonactivatingPanel;
-    SetPreventsActivation(mini, false);
+    constexpr NSWindowCollectionBehavior kFullScreenMask =
+        NSWindowCollectionBehaviorFullScreenPrimary |
+        NSWindowCollectionBehaviorFullScreenAuxiliary |
+        NSWindowCollectionBehaviorFullScreenAllowsTiling |
+        NSWindowCollectionBehaviorFullScreenDisallowsTiling;
     mini.level = state.level;
-    mini.collectionBehavior = state.behavior;
+    mini.collectionBehavior =
+        (state.behavior & ~kFullScreenMask) |
+        (mini.collectionBehavior & kFullScreenMask);
   }
 
   bool RegisterKeys(const uint32_t (&codes)[2],
@@ -812,9 +851,15 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
 
   void Stop() {
     StopWatchingFolder();
-    StopReveal();
     StopSpring();
     StopFollowing();
+    if (listeningWindowMediator) {
+      if (nsCOMPtr<nsIWindowMediator> wm =
+              do_GetService(NS_WINDOWMEDIATOR_CONTRACTID)) {
+        wm->RemoveListener(this);
+      }
+      listeningWindowMediator = false;
+    }
     if (closeObserver)
       [NSNotificationCenter.defaultCenter removeObserver:closeObserver];
     closeObserver = nil;
@@ -938,7 +983,29 @@ class HedgehogNativeMac final : public nsIHedgehogNative {
   }
 };
 
-NS_IMPL_ISUPPORTS(HedgehogNativeMac, nsIHedgehogNative)
+NS_IMPL_ISUPPORTS(HedgehogNativeMac, nsIHedgehogNative,
+                  nsIWindowMediatorListener)
+
+NS_IMETHODIMP HedgehogNativeMac::OnOpenWindow(nsIAppWindow*) { return NS_OK; }
+
+NS_IMETHODIMP HedgehogNativeMac::OnCloseWindow(nsIAppWindow* appWindow) {
+  nsCOMPtr<nsIBaseWindow> base = do_QueryInterface(appWindow);
+  nsCOMPtr<nsIWidget> widget;
+  if (base) base->GetMainWidget(getter_AddRefs(widget));
+  NSWindow* mini =
+      widget ? (NSWindow*)widget->GetNativeData(NS_NATIVE_WINDOW) : nil;
+  MiniState* state = mini ? Attached(mini) : nullptr;
+  if (!state) return NS_OK;
+  pid_t yieldCaller =
+      state->attachment == MiniState::Attachment::ExternalCaller &&
+              mini.isKeyWindow && IsFrontmost()
+          ? state->callerPid
+          : 0;
+  if (dragWindow == mini) StopSpring();
+  DetachNative(mini, false);
+  if (yieldCaller > 0) HedgehogYieldTo(yieldCaller);
+  return NS_OK;
+}
 
 already_AddRefed<nsIHedgehogNative> CreateHedgehogNative() {
   constexpr auto phase = mozilla::ShutdownPhase::AppShutdownConfirmed;
@@ -981,11 +1048,11 @@ NS_IMETHODIMP HedgehogNativeMac::AttachWindow(
   NSWindow* mini = NativeWindow(miniWindow);
   NSWindow* caller = NativeWindow(callerWindow);
   if (!mini || !caller || mini == caller) return NS_ERROR_INVALID_ARG;
-  DetachWindow(miniWindow);
+  if (dragWindow == mini) StopSpring();
+  DetachNative(mini, false);
   [caller addChildWindow:mini ordered:NSWindowAbove];
   MiniState& state = RegisterMini(mini, miniWindow);
   state.attachment = MiniState::Attachment::Caller;
-  state.chosenSize.reset();
   SetAttachedControls(mini, true);
   UpdateAttachment(mini, caller.frame, state);
   StartFollowing(false);
@@ -996,12 +1063,12 @@ NS_IMETHODIMP HedgehogNativeMac::AttachExternalWindow(
     mozIDOMWindowProxy* miniWindow) {
   NSWindow* mini = NativeWindow(miniWindow);
   if (!mini) return NS_ERROR_INVALID_ARG;
-  DetachWindow(miniWindow);
+  if (dragWindow == mini) StopSpring();
+  DetachNative(mini, false);
   auto found = minis.find(mini);
   if (found == minis.end()) return NS_ERROR_INVALID_ARG;
   HedgehogExternalCaller::CallerInfo taken = std::exchange(found->second.link, {});
   NSDictionary* caller = taken.pid ? WindowInfo(taken.window) : nil;
-  // Back from its own full screen, before its caller's Space is shown again.
   bool resuming = !(mini.collectionBehavior & NSWindowCollectionBehaviorTransient);
   if (resuming ? [caller[(id)kCGWindowOwnerPID] intValue] != taken.pid
                : !HedgehogExternalCaller::Eligible(caller, taken.pid)) {
@@ -1013,7 +1080,6 @@ NS_IMETHODIMP HedgehogNativeMac::AttachExternalWindow(
   if (caller) {
     MiniState& state = RegisterMini(mini, miniWindow);
     state.attachment = MiniState::Attachment::ExternalCaller;
-    state.chosenSize.reset();
     state.drawnFrame.reset();
     state.callerPid = taken.pid;
     state.callerWindow = [caller[(id)kCGWindowNumber] unsignedIntValue];
@@ -1026,6 +1092,7 @@ NS_IMETHODIMP HedgehogNativeMac::AttachExternalWindow(
     StartFollowing(true);
   } else {
     // A mini with nothing to attach to is an ordinary window.
+    SetAttachedControls(mini, false);
     RestoreExternalPresentation(mini, found->second);
   }
   return caller ? NS_OK : NS_ERROR_NOT_AVAILABLE;
@@ -1039,24 +1106,6 @@ NS_IMETHODIMP HedgehogNativeMac::SuspendMini(mozIDOMWindowProxy* window,
   if (!state) return NS_OK;
   if (state->attachment == MiniState::Attachment::ExternalCaller)
     state->link = {state->callerPid, state->callerWindow};
-  // Leaving full screen resizes it as a live resize, after it is attached
-  // again, which is not a size the user chose.
-  HedgehogNativeMac* owner = this;
-  std::optional<NSSize> chosen = state->chosenSize;
-  __block id exited = [NSNotificationCenter.defaultCenter
-      addObserverForName:NSWindowDidExitFullScreenNotification
-                  object:mini
-                   queue:nil
-              usingBlock:^(NSNotification*) {
-                [NSNotificationCenter.defaultCenter removeObserver:exited];
-                dispatch_async(dispatch_get_main_queue(), ^{
-                  if (MiniState* attached = owner->Attached(mini)) {
-                    attached->chosenSize = chosen;
-                    owner->UpdateAttachment(mini, CallerFrame(mini, *attached),
-                                            *attached);
-                  }
-                });
-              }];
   return DetachWindow(window);
 }
 
@@ -1085,7 +1134,7 @@ NS_IMETHODIMP HedgehogNativeMac::LinkMini(mozIDOMWindowProxy** result) {
 
 NS_IMETHODIMP HedgehogNativeMac::DetachWindow(mozIDOMWindowProxy* miniWindow) {
   NSWindow* mini = NativeWindow(miniWindow);
-  if (!mini) return NS_ERROR_INVALID_ARG;
+  if (!mini) return NS_OK;
   if (dragWindow == mini) StopSpring();
   DetachNative(mini);
   return NS_OK;
@@ -1155,7 +1204,8 @@ NS_IMETHODIMP HedgehogNativeMac::DetectData(const nsAString& text,
   return NS_OK;
 }
 
-NS_IMETHODIMP HedgehogNativeMac::RevealMini(mozIDOMWindowProxy* window) {
+NS_IMETHODIMP HedgehogNativeMac::RevealMini(mozIDOMWindowProxy* window,
+                                            bool background) {
   NSWindow* mini = NativeWindow(window);
   if (!mini) return NS_OK;
   if (auto found = minis.find(mini);
@@ -1165,38 +1215,23 @@ NS_IMETHODIMP HedgehogNativeMac::RevealMini(mozIDOMWindowProxy* window) {
   }
   RestoreNativeMovement(mini);
   MiniState* attached = Attached(mini);
-  if (!attached || attached->attachment != MiniState::Attachment::ExternalCaller) {
-    HedgehogActivate(mini);
-    return NS_OK;
-  }
   // A mini left on another Space comes to this one, instead of taking the
   // user back there.
-  if (mini.visible && !mini.onActiveSpace) [mini orderOut:nil];
-  // In use without Firefox in front, like a panel: a link activated
-  // Firefox, so hand that back to the caller's app, then take the keyboard
-  // once it is active, as a click into the mini does.
-  [mini makeKeyAndOrderFront:nil];
-  if (!NSApp.active) return NS_OK;
-  pid_t caller = attached->callerPid;
-  [[NSRunningApplication runningApplicationWithProcessIdentifier:caller]
-      activateWithOptions:0];
-  StopReveal();
-  revealing = mini;
-  HedgehogNativeMac* owner = this;
-  __block int checks = 0;
-  revealTimer = [[NSTimer
-      scheduledTimerWithTimeInterval:0.02
-                             repeats:YES
-                               block:^(NSTimer*) {
-                                 bool active = NSWorkspace.sharedWorkspace
-                                                   .frontmostApplication
-                                                   .processIdentifier == caller;
-                                 if (!active && ++checks < 50) return;
-                                 NSWindow* panel = owner->revealing;
-                                 owner->StopReveal();
-                                 if (panel.visible && panel.onActiveSpace)
-                                   [panel makeKeyWindow];
-                               }] retain];
+  if (attached &&
+      attached->attachment == MiniState::Attachment::ExternalCaller &&
+      mini.visible && !mini.onActiveSpace) {
+    [mini orderOut:nil];
+  }
+  if (background) {
+    if (attached &&
+        attached->attachment == MiniState::Attachment::ExternalCaller) {
+      FollowAttachedWindows();
+    } else if (!mini.visible && (!attached || !mini.parentWindow)) {
+      [mini orderFrontRegardless];
+    }
+    return NS_OK;
+  }
+  HedgehogActivate(mini);
   return NS_OK;
 }
 

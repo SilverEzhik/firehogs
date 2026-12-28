@@ -159,6 +159,7 @@ globalThis.Ci = {
     OPEN_CURRENTWINDOW: 1,
     OPEN_NEWWINDOW: 2,
     OPEN_NEWTAB: 3,
+    OPEN_NEWTAB_BACKGROUND: 5,
   },
   nsIBaseWindow: {},
   nsIScriptSecurityManager: { STANDARD: 0 },

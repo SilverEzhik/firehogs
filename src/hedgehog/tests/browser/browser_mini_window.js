@@ -193,14 +193,24 @@ add_task(async function mini_window_is_ephemeral_and_back_closes_it() {
     mini.gNavToolbox.getBoundingClientRect().bottom,
     "The page begins below the mini's toolbar"
   );
-  for (const id of [
-    "urlbar-container",
-    "mini-window-restore-button",
-    "mini-window-close-button",
-  ]) {
+  for (const id of ["urlbar-container", "mini-window-restore-button"]) {
     ok(
       mini.document.getElementById(id).checkVisibility(),
       `Firefox's mini toolbar shows ${id}`
+    );
+  }
+  if (Services.appinfo.OS === "Darwin" && !Services.env.get("MOZ_HEADLESS")) {
+    ok(
+      mini.document
+        .querySelector("#nav-bar > .titlebar-buttonbox-container")
+        .checkVisibility(),
+      "The mini shows native macOS window controls on the left"
+    );
+    ok(
+      !mini.document
+        .getElementById("mini-window-close-button")
+        .checkVisibility(),
+      "The right-hand close button is hidden on macOS"
     );
   }
   const saved = dimension =>
@@ -400,45 +410,75 @@ add_task(async function each_external_link_gets_its_own_mini() {
   );
 });
 
-add_task(async function a_window_keeps_one_mini_and_adds_links_as_tabs() {
-  const url = TEST_ROOT + "page.html";
-  const first = await openMini(url + "?one-mini-first");
-  const second = await openMini(
-    url + "?one-mini-second",
-    { callerWindow: window },
-    { reuse: true }
-  );
-  is(second, first, "The window's second link reuses its mini");
-  Assert.deepEqual(
-    first.gBrowser.tabs.map(tab => tab.linkedBrowser.currentURI.spec),
-    [url + "?one-mini-first", url + "?one-mini-second"],
-    "The second link opens as a new tab, selected"
-  );
-  is(first.gBrowser.selectedTab, first.gBrowser.tabs[1], "It is selected");
-});
+add_task(
+  async function a_window_keeps_one_single_tab_mini_and_navigates_in_place() {
+    const url = TEST_ROOT + "page.html";
+    const first = await openMini(url + "?one-mini-first");
+    const second = await openMini(
+      url + "?one-mini-second",
+      { callerWindow: window },
+      { reuse: true }
+    );
+    is(second, first, "The window's second link reuses its mini");
+    Assert.deepEqual(
+      first.gBrowser.tabs.map(tab => tab.linkedBrowser.currentURI.spec),
+      [url + "?one-mini-second"],
+      "The second link navigates the mini's single tab in place"
+    );
+    ok(
+      first.gNavToolbox.hasAttribute("tabs-hidden"),
+      "The mini's tab strip stays hidden"
+    );
+    first.gBrowser.goBack();
+    await TestUtils.waitForCondition(
+      () =>
+        first.gBrowser.selectedBrowser.currentURI.spec ===
+        url + "?one-mini-first",
+      "Back returns to the first link in the mini"
+    );
+    await closeTemporaryBrowser(first);
 
-add_task(async function moving_a_mini_moves_all_its_tabs() {
-  const url = TEST_ROOT + "page.html";
-  const urls = ["?move-first", "?move-second", "?move-third"].map(
-    query => url + query
-  );
-  const mini = await openMini(urls[0]);
-  for (const next of urls.slice(1)) {
-    await openMini(next, { callerWindow: window }, { reuse: true });
+    // Two back-to-back links while the mini is still starting must land on the
+    // latest link rather than letting delayed startup overwrite it.
+    const fast1 = MiniWindows.open(url + "?fast-first", {
+      callerWindow: window,
+    });
+    openedMinis.add(fast1);
+    const fast2 = MiniWindows.open(url + "?fast-second", {
+      callerWindow: window,
+    });
+    openedMinis.add(fast2);
+    is(fast2, fast1, "Synchronous second link reuses the opening mini");
+    await TestUtils.waitForCondition(() => fast1.Hedgehog, "Fast mini started");
+    await fast1.Hedgehog.ready;
+    await TestUtils.waitForCondition(
+      () =>
+        fast1.gBrowser.selectedBrowser.currentURI.spec ===
+          url + "?fast-second" &&
+        !fast1.gBrowser.selectedBrowser.webProgress.isLoadingDocument,
+      "Opening mini finished on the second link"
+    );
   }
-  mini.gBrowser.selectedTab = mini.gBrowser.tabs[1];
+);
+
+add_task(async function moving_a_mini_moves_its_tab_and_history() {
+  const url = TEST_ROOT + "page.html";
+  const urls = ["?move-first", "?move-second"].map(query => url + query);
+  const mini = await openMini(urls[0]);
+  await openMini(urls[1], { callerWindow: window }, { reuse: true });
   const closed = BrowserTestUtils.domWindowClosed(mini);
   mini.document.getElementById("mini-window-restore-button").doCommand();
   await closed;
-  const moved = gBrowser.tabs.filter(tab =>
+  const moved = gBrowser.tabs.find(tab =>
     tab.linkedBrowser.currentURI.spec.startsWith(url + "?move-")
   );
-  Assert.deepEqual(
-    moved.map(tab => tab.linkedBrowser.currentURI.spec),
-    urls,
-    "All the mini's tabs move, in order"
+  ok(moved, "The mini's tab moved into the browser window");
+  is(
+    moved.linkedBrowser.currentURI.spec,
+    urls[1],
+    "The mini's current page is kept"
   );
-  is(gBrowser.selectedTab, moved[1], "The mini's selected tab is selected");
+  is(gBrowser.selectedTab, moved, "The moved tab is selected");
   const { SessionStore } = ChromeUtils.importESModule(
     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs"
   );
@@ -447,38 +487,98 @@ add_task(async function moving_a_mini_moves_all_its_tabs() {
   );
   await TabStateFlusher.flushWindow(window);
   Assert.deepEqual(
-    moved.map(tab => JSON.parse(SessionStore.getTabState(tab)).entries[0]?.url),
+    JSON.parse(SessionStore.getTabState(moved)).entries.map(e => e.url),
     urls,
-    "The moved tabs keep their session history"
+    "The moved tab keeps its in-place session history"
   );
-  for (const tab of moved) {
-    gBrowser.removeTab(tab, { animate: false });
-  }
+  gBrowser.removeTab(moved, { animate: false });
 });
 
-add_task(async function a_link_to_a_new_tab_opens_inside_the_mini() {
+add_task(async function new_tab_links_navigate_the_mini_in_place() {
   const url = TEST_ROOT + "page.html";
   const mini = await openMini(url + "?opener");
-  const first = mini.gBrowser.selectedTab;
+  const browser = mini.gBrowser.selectedBrowser;
+  const toolboxHeight = mini.gNavToolbox.getBoundingClientRect().height;
   const tabs = gBrowser.tabs.length;
-  const opened = BrowserTestUtils.waitForNewTab(mini.gBrowser, url + "?blank");
-  await SpecialPowers.spawn(first.linkedBrowser, [url + "?blank"], href => {
-    const link = content.document.createElement("a");
-    link.href = href;
-    link.target = "_blank";
-    link.rel = "noopener";
-    content.document.body.append(link);
-    link.click();
-  });
-  const tab = await opened;
-  is(mini.gBrowser.selectedTab, tab, "The link's page shows in the mini");
-  is(gBrowser.tabs.length, tabs, "The browser window gets no tab");
-  mini.Hedgehog.back();
-  await TestUtils.waitForCondition(
-    () => mini.gBrowser.selectedTab === first,
-    "Back returns to the page with the link"
+
+  const steps = [
+    {
+      label: "target=_blank",
+      target: url + "?child",
+      act: () => BrowserTestUtils.synthesizeMouseAtCenter("#child", {}, browser),
+    },
+    {
+      label: "Middle-click",
+      target: url + "?next",
+      act: () =>
+        BrowserTestUtils.synthesizeMouseAtCenter(
+          "#next",
+          { button: 1 },
+          browser
+        ),
+    },
+    {
+      label: "Cmd-click",
+      target: url + "?child",
+      act: () =>
+        BrowserTestUtils.synthesizeMouseAtCenter(
+          "#child",
+          { accelKey: true },
+          browser
+        ),
+    },
+    {
+      label: "window.open",
+      target: url + "?winopen",
+      act: async () => {
+        await SpecialPowers.spawn(browser, [url + "?winopen"], targetURL => {
+          const btn = content.document.createElement("button");
+          btn.id = "winopen-btn";
+          btn.onclick = () => content.open(targetURL, "_blank");
+          content.document.body.prepend(btn);
+        });
+        await BrowserTestUtils.synthesizeMouseAtCenter(
+          "#winopen-btn",
+          {},
+          browser
+        );
+      },
+    },
+  ];
+  for (const step of steps) {
+    const loaded = BrowserTestUtils.browserLoaded(browser, false, step.target);
+    await step.act();
+    await loaded;
+    is(mini.gBrowser.tabs.length, 1, `${step.label} keeps a single tab`);
+    is(browser.currentURI.spec, step.target, `${step.label} navigates in place`);
+  }
+  is(
+    mini.gNavToolbox.getBoundingClientRect().height,
+    toolboxHeight,
+    "In-place link navigation keeps the mini's toolbar height constant"
   );
-  ok(!mini.closed, "Back keeps the mini open");
+  is(gBrowser.tabs.length, tabs, "The browser window gets no tab");
+
+  const trustedOpened = BrowserTestUtils.waitForNewTab(
+    gBrowser,
+    url + "?trusted-ui"
+  );
+  mini.openTrustedLinkIn(url + "?trusted-ui", "tab");
+  const trustedTab = await trustedOpened;
+  is(
+    browser.currentURI.spec,
+    url + "?winopen",
+    "Trusted chrome UI tab load does not overwrite the mini's page"
+  );
+  is(mini.gBrowser.tabs.length, 1, "Mini still has a single tab");
+  gBrowser.removeTab(trustedTab, { animate: false });
+
+  mini.gBrowser.goBack();
+  await TestUtils.waitForCondition(
+    () => browser.currentURI.spec === url + "?child",
+    "Back returns through in-place history"
+  );
+  ok(!mini.closed, "Back with history keeps the mini open");
 });
 
 // Resolves with the next download, removing it and its file after the test.
@@ -594,7 +694,10 @@ add_task(
 
     const again = await moveToMiniWindow(gBrowser.selectedTab);
     const closed = BrowserTestUtils.domWindowClosed(again);
-    again.document.getElementById("mini-window-close-button").doCommand();
+    const closeEvent = new again.CustomEvent("close", { cancelable: true });
+    if (again.dispatchEvent(closeEvent)) {
+      again.close();
+    }
     await closed;
     await TestUtils.waitForCondition(
       () => SharedTabs.records.size === before - 1,

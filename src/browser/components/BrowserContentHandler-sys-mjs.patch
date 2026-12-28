@@ -1,8 +1,8 @@
 diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/components/BrowserContentHandler.sys.mjs
-index f20c90621a73fed5cee4410ec4af6762d07448ba..f51d17f455da11960f08c77ab386ae5207f511b4 100644
+index 3c71921c795a1787879eee2d5b54b2bb28e869dd..f70e32249734f99c26e71b6c7b760d99013f6697 100644
 --- a/browser/components/BrowserContentHandler.sys.mjs
 +++ b/browser/components/BrowserContentHandler.sys.mjs
-@@ -1309,6 +1309,13 @@ function handURIToExistingBrowser(
+@@ -1321,6 +1321,13 @@ function handURIToExistingBrowser(
      return;
    }
  
@@ -16,14 +16,16 @@ index f20c90621a73fed5cee4410ec4af6762d07448ba..f51d17f455da11960f08c77ab386ae52
    let openInWindow = ({ browserDOMWindow }) => {
      browserDOMWindow.openURI(
        uri,
-@@ -1765,8 +1772,12 @@ nsDefaultCommandLineHandler.prototype = {
+@@ -1804,8 +1811,14 @@ nsDefaultCommandLineHandler.prototype = {
      }
  
      if (urls.length) {
-+      // Firehogs opens a single web link in a mini window, even at launch.
++      // Firehogs opens a single web or local file link in a mini window, even at launch.
 +      const isWeb =
 +        urls.length == 1 &&
-+        (urls[0].uri.schemeIs("http") || urls[0].uri.schemeIs("https"));
++        (urls[0].uri.schemeIs("http") ||
++          urls[0].uri.schemeIs("https") ||
++          urls[0].uri.schemeIs("file"));
        let shouldOpenInExistingWindow =
 -        cmdLine.state != Ci.nsICommandLine.STATE_INITIAL_LAUNCH &&
 +        (cmdLine.state != Ci.nsICommandLine.STATE_INITIAL_LAUNCH || isWeb) &&

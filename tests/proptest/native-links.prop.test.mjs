@@ -128,6 +128,7 @@ test("native_link_caller_lasts_only_while_its_links_open", () => {
   const out = compileAndRun(`
 #include "HedgehogCallerWindow.h"
 #include <cstdio>
+#include <unistd.h>
 
 static NSAppleEventDescriptor* makeEvent(pid_t pid) {
   NSAppleEventDescriptor* ev =
@@ -149,6 +150,12 @@ int main() {
     HedgehogLinkReceived(makeEvent(100001));
     auto during = HedgehogExternalCaller::LinkCaller();
     HedgehogLinksOpened();
+    auto brief = HedgehogExternalCaller::LinkCaller();
+    if (brief.pid != during.pid || brief.window != during.window) {
+      fprintf(stderr, "caller disappeared before async redirect window\\n");
+      return 3;
+    }
+    usleep(550000);
     auto after = HedgehogExternalCaller::LinkCaller();
     printf("during=%d:%u after=%d:%u\\n", during.pid, during.window, after.pid, after.window);
     if (after.pid || after.window) {
@@ -166,6 +173,7 @@ int main() {
 const STAND_IN_PRELUDE = `
 #include "HedgehogCallerWindow.h"
 #include <cstdio>
+#include <unistd.h>
 
 static NSWindow* StartWithStandIn() {
   [NSApplication sharedApplication];

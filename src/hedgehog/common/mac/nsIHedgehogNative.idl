@@ -21,7 +21,7 @@ interface nsIHedgehogNative : nsISupports {
   boolean suspendMini(in mozIDOMWindowProxy mini);
   // Shapes a mini's native window before it is first shown.
   void prepareMini(in mozIDOMWindowProxy mini, in boolean external);
-  void revealMini(in mozIDOMWindowProxy mini);
+  void revealMini(in mozIDOMWindowProxy mini, [optional] in boolean background);
   // Whether a force click looks things up, per the trackpad setting.
   readonly attribute boolean forceClickLooksUp;
   // Finds links, email addresses, phone numbers and street addresses in

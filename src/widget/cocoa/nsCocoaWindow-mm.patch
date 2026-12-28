@@ -1,8 +1,8 @@
 diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
-index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..0c7abc3db52e1a5eed9a9f1daf802d4ef5a08ae5 100644
+index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..1c53165f1ec3576736e6a3d70e1af0f35ee5e37e 100644
 --- a/widget/cocoa/nsCocoaWindow.mm
 +++ b/widget/cocoa/nsCocoaWindow.mm
-@@ -2449,6 +2449,7 @@ - (BOOL)shouldDelayWindowOrderingForEvent:(NSEvent*)aEvent {
+@@ -2449,6 +2449,7 @@ NSEvent* gLastDragMouseDownEvent = nil;  // [strong]
  
  - (void)mouseDown:(NSEvent*)theEvent {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
@@ -10,7 +10,7 @@ index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..0c7abc3db52e1a5eed9a9f1daf802d4e
    mPerformedDrag = NO;
  
    if ([self shouldDelayWindowOrderingForEvent:theEvent]) {
-@@ -2551,6 +2552,9 @@ - (void)mouseUp:(NSEvent*)theEvent {
+@@ -2551,6 +2552,9 @@ NSEvent* gLastDragMouseDownEvent = nil;  // [strong]
    WidgetMouseEvent geckoEvent(true, eMouseUp, mGeckoChild,
                                WidgetMouseEvent::eReal);
    [self convertCocoaMouseEvent:theEvent toGeckoEvent:&geckoEvent];
@@ -20,7 +20,7 @@ index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..0c7abc3db52e1a5eed9a9f1daf802d4e
  
    if (!StaticPrefs::dom_event_treat_ctrl_click_as_right_click_disabled() &&
        ([theEvent modifierFlags] & NSEventModifierFlagControl)) {
-@@ -4636,7 +4640,13 @@ - (void)pressureChangeWithEvent:(NSEvent*)event {
+@@ -4636,7 +4640,13 @@ static NSURL* GetPasteLocation(NSPasteboard* aPasteboard, bool aUseFallback) {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK
  
    NSInteger stage = [event stage];
@@ -35,7 +35,20 @@ index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..0c7abc3db52e1a5eed9a9f1daf802d4e
      NSUserDefaults* userDefaults = [NSUserDefaults standardUserDefaults];
      if ([userDefaults integerForKey:@"com.apple.trackpad.forceClick"] == 1) {
        // This is no public API to get configuration for current force click.
-@@ -5427,7 +5437,7 @@ static unsigned int WindowMaskForBorderStyle(BorderStyle aBorderStyle) {
+@@ -5052,8 +5062,11 @@ BOOL ChildViewMouseTracker::WindowAcceptsEvent(NSWindow* aWindow,
+       return YES;
+   }
+ 
++  bool isActivePanel =
++      (topLevelWindow.styleMask & NSWindowStyleMaskNonactivatingPanel) &&
++      [topLevelWindow isKeyWindow];
+   if (!topLevelWindow || ([topLevelWindow isMainWindow] && !aIsClickThrough) ||
+-      [aEvent type] == NSEventTypeOtherMouseDown ||
++      isActivePanel || [aEvent type] == NSEventTypeOtherMouseDown ||
+       (([aEvent modifierFlags] & NSEventModifierFlagCommand) != 0 &&
+        [aEvent type] != NSEventTypeMouseMoved))
+     return YES;
+@@ -5427,7 +5440,7 @@ nsresult nsCocoaWindow::CreateNativeWindow(const NSRect& aRect,
    // keeps by overriding +_validateStyleMask:, and it must not carry
    // FullScreenPrimary (handled below). The window level is irrelevant; the
    // NSFloatingWindowLevel set above is sufficient.
@@ -44,7 +57,7 @@ index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..0c7abc3db52e1a5eed9a9f1daf802d4e
      mWindow.styleMask |= NSWindowStyleMaskNonactivatingPanel;
      // A window is assigned to a Space when it is first ordered in, and only a
      // FullScreenAuxiliary window may be placed on another application's
-@@ -5461,7 +5471,7 @@ static unsigned int WindowMaskForBorderStyle(BorderStyle aBorderStyle) {
+@@ -5461,7 +5474,7 @@ nsresult nsCocoaWindow::CreateNativeWindow(const NSRect& aRect,
        (features & NSWindowStyleMaskTitled)) {
      // A non-activating player must stay Auxiliary: FullScreenPrimary would
      // stop it from being shown on another application's fullscreen Space.
@@ -53,7 +66,7 @@ index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..0c7abc3db52e1a5eed9a9f1daf802d4e
      NSWindowCollectionBehavior fsBehavior =
          ((features & NSWindowStyleMaskResizable) && !pipOverFullScreen)
              ? (NSWindowCollectionBehaviorFullScreenPrimary |
-@@ -6541,7 +6551,7 @@ static bool AlwaysUsesNativeFullScreen() {
+@@ -6541,7 +6554,7 @@ void nsCocoaWindow::CocoaWindowDidEnterFullscreen(bool aFullscreen) {
    // Auxiliary back, so it is composited onto another application's fullscreen
    // Space rather than being hidden behind it. This is also the path taken when
    // AppKit refused the transition, so the borrow cannot outlive a failure.
@@ -62,7 +75,7 @@ index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..0c7abc3db52e1a5eed9a9f1daf802d4e
        GetSupportsNativeFullscreen()) {
      SetSupportsNativeFullscreen(false);
      restoreKeyToPlayer = true;
-@@ -6665,8 +6675,8 @@ static bool AlwaysUsesNativeFullScreen() {
+@@ -6665,8 +6678,8 @@ nsresult nsCocoaWindow::DoMakeFullScreen(bool aFullScreen,
    // keeps taking the native path and getting a Space of its own.
    // CocoaWindowDidEnterFullscreen() gives Auxiliary back when it returns to
    // windowed, including when AppKit refuses the transition.
@@ -73,14 +86,14 @@ index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..0c7abc3db52e1a5eed9a9f1daf802d4e
      SetSupportsNativeFullscreen(true);
    }
  
-@@ -7721,6 +7731,22 @@ static inline CGAffineTransform GfxMatrixToCGAffineTransform(
+@@ -7721,6 +7734,22 @@ void nsCocoaWindow::SetSupportsNativeFullscreen(
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
  
 +void nsCocoaWindow::SetFloatsOverFullscreenApplications(bool aFloats) {
 +  NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
 +
-+  if (!mWindow) {
++  if (!mWindow || !aFloats) {
 +    return;
 +  }
 +
@@ -96,15 +109,3 @@ index 244a680ece5b49845ed74ab3d871b5c20cff1e3e..0c7abc3db52e1a5eed9a9f1daf802d4e
  void nsCocoaWindow::SetPreventAppSwitching(bool aShouldPreventAppSwitching) {
    mShouldPreventAppSwitching = aShouldPreventAppSwitching;
  }
-@@ -8436,8 +8462,11 @@ + (NSUInteger)_validateStyleMask:(NSUInteger)aStyleMask {
- // still activate the application like a click into any other window, so that
- // the menu bar and window management follow it.
- - (void)sendEvent:(NSEvent*)anEvent {
-+  // Firehogs: a window that prevents activation, as a mini on another app's
-+  // window does, is used like a panel without activating Firefox.
-   if (anEvent.type == NSEventTypeLeftMouseDown &&
-       (self.styleMask & NSWindowStyleMaskNonactivatingPanel) &&
-+      !self._preventsActivation &&
-       NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier !=
-           getpid()) {
-     // Make the player key first, so that it stays key once the application is

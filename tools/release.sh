@@ -103,7 +103,15 @@ if [ -n "$profile" ]; then
   security cms -D -i "$profile" > "$tmp/profile.plist"
 fi
 
-security unlock-keychain "$keychain"
+tries=0
+until security unlock-keychain "$keychain"; do
+  tries=$((tries + 1))
+  if [ "$tries" -ge 5 ]; then
+    echo "Failed to unlock $keychain after $tries attempts." >&2
+    exit 1
+  fi
+  echo "Unlock failed, retrying ($((tries + 1))/5)..." >&2
+done
 identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -n 1)
 if [ -z "$identity" ]; then
   echo "No valid 'Developer ID Application' identity found in $keychain" >&2

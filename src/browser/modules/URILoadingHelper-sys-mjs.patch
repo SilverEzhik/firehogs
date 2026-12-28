@@ -1,5 +1,5 @@
 diff --git a/browser/modules/URILoadingHelper.sys.mjs b/browser/modules/URILoadingHelper.sys.mjs
-index a809517f28fa8eb4b37147009fe769bac38b1242..b775acdb76d1a278b81f722cdbcd39b1a969dd16 100644
+index a809517f28fa8eb4b37147009fe769bac38b1242..e5067e28d213342c8a7d1150109078c303a38db9 100644
 --- a/browser/modules/URILoadingHelper.sys.mjs
 +++ b/browser/modules/URILoadingHelper.sys.mjs
 @@ -59,9 +59,9 @@ function saveLink(window, url, params) {
@@ -24,17 +24,20 @@ index a809517f28fa8eb4b37147009fe769bac38b1242..b775acdb76d1a278b81f722cdbcd39b1
    if (chromeless && params.shouldCenter) {
      let screen = sourceWindow.screen;
      let cssToDesktopScale =
-@@ -141,6 +144,9 @@ function openInWindow(url, params, sourceWindow) {
+@@ -141,6 +144,12 @@ function openInWindow(url, params, sourceWindow) {
    if (params.fromExternal !== undefined) {
      extraOptions.setPropertyAsBool("fromExternal", params.fromExternal);
    }
 +  if (params.hedgehogMini) {
 +    extraOptions.setPropertyAsBool("hedgehogMini", true);
++    if (params.inBackground !== undefined) {
++      extraOptions.setPropertyAsBool("inBackground", params.inBackground);
++    }
 +  }
    if (globalHistoryOptions?.triggeringSponsoredURL) {
      extraOptions.setPropertyAsACString(
        "triggeringSponsoredURL",
-@@ -260,10 +266,15 @@ function openInWindow(url, params, sourceWindow) {
+@@ -260,10 +269,15 @@ function openInWindow(url, params, sourceWindow) {
      features,
      sa
    );
@@ -51,7 +54,7 @@ index a809517f28fa8eb4b37147009fe769bac38b1242..b775acdb76d1a278b81f722cdbcd39b1
  
    if (params.allowThirdPartyFixup) {
      loadFlags |= Ci.nsIWebNavigation.LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP;
-@@ -380,6 +391,8 @@ function _createNullPrincipalFromTabUserContextId(tab = null) {
+@@ -380,6 +394,8 @@ function _createNullPrincipalFromTabUserContextId(tab = null) {
  }
  
  export const URILoadingHelper = {
@@ -60,7 +63,25 @@ index a809517f28fa8eb4b37147009fe769bac38b1242..b775acdb76d1a278b81f722cdbcd39b1
    /**
     * Opens a URL in the place given by ``where``, which can be:
     *
-@@ -559,6 +572,10 @@ export const URILoadingHelper = {
+@@ -544,6 +560,17 @@ export const URILoadingHelper = {
+       return;
+     }
+ 
++    if (
++      window?.top?.Hedgehog?.isMini &&
++      !window.top.document.documentElement.hasAttribute(
++        "cropped-mini-window"
++      ) &&
++      (where == "tab" || where == "tabshifted") &&
++      !triggeringPrincipal.isSystemPrincipal
++    ) {
++      where = "current";
++    }
++
+     // Establish which window we'll load the link in.
+     let w = this._resolveInitialTargetWindow(
+       where,
+@@ -559,6 +586,10 @@ export const URILoadingHelper = {
        where = "window";
      }
  
@@ -71,13 +92,22 @@ index a809517f28fa8eb4b37147009fe769bac38b1242..b775acdb76d1a278b81f722cdbcd39b1
      if (!w || where == "window") {
        openInWindow(url, params, w || window);
        return;
-@@ -759,7 +776,8 @@ export const URILoadingHelper = {
+@@ -587,6 +618,7 @@ export const URILoadingHelper = {
+         targetBrowser = null;
+       } else if (
+         params.userContextId != null &&
++        !Number.isNaN(params.userContextId) &&
+         params.userContextId !==
+           targetBrowser.browsingContext.originAttributes.userContextId
+       ) {
+@@ -759,7 +791,9 @@ export const URILoadingHelper = {
      if (
        top.document.documentElement.getAttribute("windowtype") ==
          "navigator:browser" &&
 -      !top.document.documentElement.hasAttribute("mini-window") &&
 +      (!top.document.documentElement.hasAttribute("mini-window") ||
-+        top.document.documentElement.hasAttribute("hedgehog-mini")) &&
++        (!skipPopups &&
++          !top.document.documentElement.hasAttribute("cropped-mini-window"))) &&
        (!skipPopups || top.toolbar.visible) &&
        (!skipTaskbarTabs ||
          !top.document.documentElement.hasAttribute("taskbartab")) &&

@@ -35,6 +35,7 @@ import {
   Snapshots,
   registerPaintActor,
 } from "resource:///modules/hedgehog/Snapshots.sys.mjs";
+import { BrowserWindowTracker } from "resource:///modules/BrowserWindowTracker.sys.mjs";
 import { PrivateBrowsingUtils } from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
 
 const LAYOUT_PREFS = [
@@ -66,9 +67,18 @@ class MiniWindowController {
   constructor(win) {
     this.win = win;
     installForceClick(win);
+    if (!win.document.documentElement.hasAttribute("hedgehog-mini")) {
+      win.windowUtils.loadSheetUsingURIString(
+        "resource:///modules/hedgehog/Window.css",
+        win.windowUtils.AUTHOR_SHEET
+      );
+    }
     win.addEventListener("activate", this);
     win.addEventListener("focus", this, { capture: true });
     win.addEventListener("unload", this, { once: true });
+    if (new.target === MiniWindowController) {
+      win.gBrowser.tabContainer.addEventListener("TabOpen", this);
+    }
     win.gBrowser.addTabsProgressListener(this);
     this.ready = win.delayedStartupPromise
       .then(() => this.start())
@@ -86,9 +96,62 @@ class MiniWindowController {
   handleEvent(event) {
     if (event.type === "unload") {
       this.onUnload();
+    } else if (event.type === "TabOpen") {
+      this.evictExtraTab(event.target);
     } else {
       this.onActivate();
     }
+  }
+
+  evictExtraTab(tab) {
+    Services.tm.dispatchToMainThread(() => {
+      if (
+        this.win.closed ||
+        !tab?.parentNode ||
+        tab.closing ||
+        this.win.gBrowser.tabs.filter(candidate => !candidate.closing)
+          .length <= 1
+      ) {
+        return;
+      }
+      const targetWin = BrowserWindowTracker.getTopWindow({
+        private: PrivateBrowsingUtils.isWindowPrivate(this.win),
+      });
+      if (targetWin && !targetWin.closed) {
+        targetWin.gBrowser.adoptTab(tab, { selectTab: true });
+        targetWin.focus();
+      } else {
+        this.win.gBrowser.replaceTabWithWindow(tab);
+      }
+    });
+  }
+
+  redirectMiniNewTab(uri, params, flags, skipLoad) {
+    const parent = params.openWindowInfo?.parent;
+    if (
+      !this.isMini ||
+      this.win.document.documentElement.hasAttribute("cropped-mini-window") ||
+      !uri ||
+      (skipLoad &&
+        (uri.spec === "about:blank" ||
+          uri.schemeIs("javascript") ||
+          (parent && parent !== parent.top && parent.sandboxFlags & 0x4)))
+    ) {
+      return false;
+    }
+    this.win.gBrowser.fixupAndLoadURIString(uri.spec, {
+      triggeringPrincipal: params.triggeringPrincipal,
+      policyContainer: params.policyContainer,
+      loadFlags:
+        flags & Ci.nsIBrowserDOMWindow.OPEN_FORCE_ALLOW_DATA_URI
+          ? Ci.nsIWebNavigation.LOAD_FLAGS_FORCE_ALLOW_DATA_URI
+          : Ci.nsIWebNavigation.LOAD_FLAGS_NONE,
+      referrerInfo: params.referrerInfo,
+    });
+    if (skipLoad) {
+      throw Components.Exception("Mini navigates in place", Cr.NS_ERROR_ABORT);
+    }
+    return true;
   }
 
   onActivate() {
@@ -217,11 +280,6 @@ class WindowController extends MiniWindowController {
     this.layout = new PanelLayout(this);
     this.columns = new MillerColumns(this);
     this.internalMutation = 0;
-    // A mini window's MiniWindows.prepare loads it before its first layout.
-    win.windowUtils.loadSheetUsingURIString(
-      "resource:///modules/hedgehog/Window.css",
-      win.windowUtils.AUTHOR_SHEET
-    );
     for (const name of TAB_EVENTS) {
       win.gBrowser.tabContainer.addEventListener(name, this);
     }

@@ -4,7 +4,6 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { smallCheck, product } from "./engine.mjs";
 import { MiniWindows } from "../../src/hedgehog/mini-window/MiniWindows.sys.mjs";
 import { MiniWindow } from "moz-src:///browser/components/miniwindow/MiniWindow.sys.mjs";
 import { attachWindow } from "../../src/hedgehog/common/WindowController.sys.mjs";
@@ -144,6 +143,7 @@ function createMiniHarness({ avoidPosition = null } = {}) {
     const winListeners = new Map();
     const doc = {
       documentElement: root,
+      readyState: "complete",
       hasFocus: () => false,
       createElement: tag => makeElement(tag),
       createXULElement: tag => makeElement(tag),
@@ -248,8 +248,16 @@ function createMiniHarness({ avoidPosition = null } = {}) {
       activeSplitView: null,
       addTab(url) {
         const t = makeTab(url);
+        t.parentNode = tabContainer;
         tabs.push(t);
+        tabContainer.dispatch("TabOpen", { type: "TabOpen", target: t });
         return t;
+      },
+      fixupAndLoadURIString(url) {
+        if (this.selectedTab) {
+          this.selectedTab._url = url;
+          this.selectedTab.linkedBrowser.currentURI = { spec: url };
+        }
       },
       adoptTab(sourceTab, { tabIndex, selectTab } = {}) {
         const srcTabs = sourceTab.documentGlobal.gBrowser.tabs;
@@ -307,7 +315,8 @@ function createMiniHarness({ avoidPosition = null } = {}) {
       },
     },
     prefs: {
-      getBoolPref: name => name === "browser.hedgehog.initialSetup.done",
+      getBoolPref: (name, def = false) =>
+        name === "browser.hedgehog.initialSetup.done" ? true : def,
       getIntPref: () => 430,
       getStringPref: () => "",
       setStringPref() {},
@@ -321,7 +330,7 @@ function createMiniHarness({ avoidPosition = null } = {}) {
     scriptSecurityManager: { getSystemPrincipal: () => ({ isSystemPrincipal: true }) },
     hedgehogNative: {
       prepareMini: (w, ext) => nativeCalls.push(["prepareMini", w, ext]),
-      revealMini: w => nativeCalls.push(["revealMini", w]),
+      revealMini: (w, bg = false) => nativeCalls.push(["revealMini", w, bg]),
       attachWindow: (m, c) => nativeCalls.push(["attachWindow", m, c]),
       attachExternalWindow: m => nativeCalls.push(["attachExternalWindow", m]),
       linkMini: () => null,
@@ -453,66 +462,82 @@ function createMiniHarness({ avoidPosition = null } = {}) {
 }
 
 test("mini_windows_external_scheme_gating_and_per_caller_reuse", async () => {
-  const { makeBrowserWindow } = createMiniHarness();
+  const { makeBrowserWindow, mainThreadQueue } = createMiniHarness();
   const { win: caller } = makeBrowserWindow({ urls: ["https://caller.test/"] });
 
-  // External link gating: only http/https with OPEN_DEFAULTWINDOW and non-private.
+  // External link gating: http/https/file with OPEN_DEFAULTWINDOW or
+  // OPEN_NEWTAB_BACKGROUND and non-private.
   const schemes = ["http", "https", "file", "mailto", "about"];
+  const locations = [
+    Ci.nsIBrowserDOMWindow.OPEN_DEFAULTWINDOW,
+    Ci.nsIBrowserDOMWindow.OPEN_NEWTAB_BACKGROUND,
+    Ci.nsIBrowserDOMWindow.OPEN_NEWWINDOW,
+  ];
   for (const scheme of schemes) {
-    const uri = { spec: `${scheme}://example.test/`, schemeIs: s => s === scheme };
-    const opened = MiniWindows.openExternal(
-      uri,
-      Ci.nsIBrowserDOMWindow.OPEN_DEFAULTWINDOW,
-      false,
-      Services.scriptSecurityManager.getSystemPrincipal()
-    );
-    assert.equal(opened, scheme === "http" || scheme === "https");
+    for (const location of locations) {
+      for (const forcePrivate of [false, true]) {
+        const uri = { spec: `${scheme}://example.test/`, schemeIs: s => s === scheme };
+        const opened = MiniWindows.openExternal(
+          uri,
+          location,
+          forcePrivate,
+          Services.scriptSecurityManager.getSystemPrincipal()
+        );
+        const expected =
+          !forcePrivate &&
+          (scheme === "http" || scheme === "https" || scheme === "file") &&
+          (location === Ci.nsIBrowserDOMWindow.OPEN_DEFAULTWINDOW ||
+            location === Ci.nsIBrowserDOMWindow.OPEN_NEWTAB_BACKGROUND);
+        assert.equal(opened, expected);
+      }
+    }
   }
 
-  // Opening 3 links from the same internal caller reuses 1 mini with 3 tabs.
+  // Opening 3 links from the same internal caller reuses 1 single-tab mini
+  // and navigates it in place.
   const m1 = MiniWindows.open("https://one.test/", { callerWindow: caller });
+  while (mainThreadQueue.length) mainThreadQueue.shift()();
+  await new Promise(r => setTimeout(r, 0));
   const m2 = MiniWindows.open("https://two.test/", { callerWindow: caller });
   const m3 = MiniWindows.open("https://three.test/", { callerWindow: caller });
+  const m4 = MiniWindows.open("https://four.test/", { callerWindow: m1 });
   assert.equal(m1, m2);
   assert.equal(m2, m3);
+  assert.equal(m3, m4);
   assert.deepEqual(
     m1.gBrowser.tabs.map(t => t._url),
-    ["https://one.test/", "https://two.test/", "https://three.test/"]
+    ["https://four.test/"]
   );
 });
 
-test("multitab_mini_move_to_firehogs_conserves_all_tabs", async () => {
-  // SmallCheck over k = 2..4 tabs in one mini and every possible selected tab index.
-  const cases = [...product([2, 3, 4], [0, 1])].filter(([k, sel]) => sel < k);
-  await smallCheck("multitab_mini_return_conservation", cases, async ([k, selectedIdx]) => {
-    const { makeBrowserWindow } = createMiniHarness();
-    const { win: origin } = makeBrowserWindow({ urls: ["https://origin.test/"] });
-    const urls = Array.from({ length: k }, (_, i) => `https://mini-${i}.test/`);
-    const { win: miniWin } = makeBrowserWindow({ isMini: true, opener: origin, urls });
-    miniWin.gBrowser.selectedTab = miniWin.gBrowser.tabs[selectedIdx];
-
-    const controller = new MiniWindow(
-      globalThis.__geckoHarness.modules["moz-src:///browser/components/miniwindow/MiniWindowManager.sys.mjs"].MiniWindowManager,
-      null,
-      null,
-      null,
-      miniWin
-    );
-    await controller.returnToOriginWin(true);
-
-    // Conservation law: every tab URL from the mini must still exist either
-    // adopted in `origin` OR still open in `miniWin` if `miniWin` stayed open.
-    const surviving = new Set([
-      ...origin.gBrowser.tabs.map(t => t._url),
-      ...(miniWin.closed ? [] : miniWin.gBrowser.tabs.map(t => t._url)),
-    ]);
-    for (const url of urls) {
-      assert.ok(
-        surviving.has(url),
-        `tab ${url} was silently destroyed when moving selected tab #${selectedIdx} of ${k} out of mini`
-      );
-    }
+test("single_tab_mini_move_to_firehogs_detaches_and_conserves_tab", async () => {
+  const { makeBrowserWindow, nativeCalls } = createMiniHarness();
+  const { win: origin } = makeBrowserWindow({ urls: ["https://origin.test/"] });
+  const { win: miniWin } = makeBrowserWindow({
+    isMini: true,
+    opener: origin,
+    urls: ["https://mini-page.test/"],
   });
+
+  const controller = new MiniWindow(
+    globalThis.__geckoHarness.modules[
+      "moz-src:///browser/components/miniwindow/MiniWindowManager.sys.mjs"
+    ].MiniWindowManager,
+    null,
+    null,
+    null,
+    miniWin
+  );
+  await controller.returnToOriginWin(true);
+
+  assert.ok(
+    nativeCalls.some(([op, target]) => op === "detachWindow" && target === miniWin),
+    "Promoting a mini detaches native caller tracking before closing"
+  );
+  assert.deepEqual(
+    origin.gBrowser.tabs.map(t => t._url),
+    ["https://origin.test/", "https://mini-page.test/"]
+  );
 });
 
 test("attached_mini_is_never_shoved_by_firefox_avoidOtherWindows", async () => {
@@ -592,5 +617,74 @@ test("mini_window_controller_does_not_mount_miller_columns_or_pinned_peek", asyn
     prefObservers.length,
     0,
     `Mini window registered ${prefObservers.length} layout pref observers`
+  );
+});
+
+test("pending_link_during_startup_survives_delayed_startup_initial_load", async () => {
+  const { makeBrowserWindow, mainThreadQueue } = createMiniHarness();
+  let resolveDelayedStartup;
+  globalThis.__geckoHarness.modules[
+    "resource:///modules/URILoadingHelper.sys.mjs"
+  ].URILoadingHelper.openInWindow = (url, params, caller) => {
+    const { win } = makeBrowserWindow({
+      isMini: !!params.hedgehogMini,
+      isPrivate: !!params.private,
+      opener: caller,
+      urls: ["about:blank"],
+    });
+    win.document.readyState = "loading";
+    win.delayedStartupPromise = new Promise(resolve => {
+      resolveDelayedStartup = () => {
+        // Simulate browser-init.js _delayedStartup() -> _handleURIToLoad()
+        // running after load, right before delayedStartupPromise resolves.
+        win.gBrowser.fixupAndLoadURIString(url);
+        resolve();
+      };
+    });
+    MiniWindows.prepare(win, { getPropertyAsBool: k => !!params[k] });
+    return win;
+  };
+
+  const { win: caller } = makeBrowserWindow({ urls: ["https://caller.test/"] });
+  const m1 = MiniWindows.open("https://first.test/", { callerWindow: caller });
+  const m2 = MiniWindows.open("https://second.test/", { callerWindow: caller });
+  assert.equal(m1, m2);
+  assert.equal(
+    m1.document.documentElement.getAttribute("mini-window-toolbar-pinned"),
+    "true",
+    "Toolbar pinned attribute is set immediately in prepare()"
+  );
+
+  m1.document.readyState = "complete";
+  m1.dispatch("load");
+  while (mainThreadQueue.length) mainThreadQueue.shift()();
+
+  resolveDelayedStartup();
+  await m1.delayedStartupPromise;
+  await new Promise(r => setTimeout(r, 0));
+
+  assert.equal(
+    m1.gBrowser.selectedTab._url,
+    "https://second.test/",
+    "Second link queued during startup must win over _delayedStartup initial load"
+  );
+});
+
+test("mini_window_evicts_stray_extra_tabs_to_normal_window", async () => {
+  const { makeBrowserWindow, mainThreadQueue } = createMiniHarness();
+  const { win: normalWin } = makeBrowserWindow({ urls: ["https://home.test/"] });
+  const { win: miniWin } = makeBrowserWindow({
+    isMini: true,
+    urls: ["https://mini.test/"],
+  });
+  MiniWindows.prepare(miniWin, { getPropertyAsBool: () => false });
+  attachWindow(miniWin);
+
+  miniWin.gBrowser.addTab("https://restored-or-home.test/");
+  while (mainThreadQueue.length) mainThreadQueue.shift()();
+  assert.equal(miniWin.gBrowser.tabs.length, 1, "Mini stayed single-tab");
+  assert.deepEqual(
+    normalWin.gBrowser.tabs.map(t => t._url),
+    ["https://home.test/", "https://restored-or-home.test/"]
   );
 });
