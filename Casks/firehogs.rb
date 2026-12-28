@@ -1,6 +1,6 @@
 cask "firehogs" do
-  version "162.0.2"
-  sha256 "c26f6201840fd0bc83dec7a31481c5d46a429132e5bdb98e9f0461c4a9e4c1d7"
+  version "162.0.2-1"
+  sha256 "c0129b80fb5dad01c270d14b414c31699f7abedfd06f20731445a84707ad48aa"
 
   url "https://github.com/silverezhik/firehogs/releases/download/v#{version}/Firehogs.dmg"
   name "Firehogs"
